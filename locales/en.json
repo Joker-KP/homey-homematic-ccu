@@ -1,0 +1,8 @@
+{
+  "pairing": {
+    "not_implemented": "CCU-Jack pairing is not available in this initial version."
+  },
+  "device": {
+    "not_implemented": "CCU-Jack device communication is not available in this initial version."
+  }
+}

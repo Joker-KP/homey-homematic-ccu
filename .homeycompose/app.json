@@ -1,0 +1,35 @@
+{
+  "id": "com.homematic.ccu",
+  "version": "0.1.0",
+  "compatibility": ">=12.2.0",
+  "sdk": 3,
+  "runtime": "nodejs",
+  "platforms": [
+    "local"
+  ],
+  "brandColor": "#0080A7",
+  "name": {
+    "en": "HomeMatic",
+    "pl": "HomeMatic"
+  },
+  "description": {
+    "en": "HomeMatic sensors through CCU-Jack",
+    "pl": "Czujniki HomeMatic przez CCU-Jack"
+  },
+  "category": [
+    "appliances"
+  ],
+  "tags": {
+    "en": ["HomeMatic", "HmIP", "CCU3", "CCU-Jack", "MQTT"],
+    "pl": ["HomeMatic", "HmIP", "CCU3", "CCU-Jack", "MQTT"]
+  },
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Joker"
+  }
+}

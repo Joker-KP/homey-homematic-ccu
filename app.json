@@ -1,0 +1,287 @@
+{
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
+  "id": "com.homematic.ccu",
+  "version": "0.1.0",
+  "compatibility": ">=12.2.0",
+  "sdk": 3,
+  "runtime": "nodejs",
+  "platforms": [
+    "local"
+  ],
+  "brandColor": "#0080A7",
+  "name": {
+    "en": "HomeMatic",
+    "pl": "HomeMatic"
+  },
+  "description": {
+    "en": "HomeMatic sensors through CCU-Jack",
+    "pl": "Czujniki HomeMatic przez CCU-Jack"
+  },
+  "category": [
+    "appliances"
+  ],
+  "tags": {
+    "en": [
+      "HomeMatic",
+      "HmIP",
+      "CCU3",
+      "CCU-Jack",
+      "MQTT"
+    ],
+    "pl": [
+      "HomeMatic",
+      "HmIP",
+      "CCU3",
+      "CCU-Jack",
+      "MQTT"
+    ]
+  },
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Joker"
+  },
+  "drivers": [
+    {
+      "name": {
+        "en": "HmIP-SLO",
+        "pl": "HmIP-SLO"
+      },
+      "class": "sensor",
+      "capabilities": [
+        "measure_luminance.current",
+        "measure_luminance.average",
+        "measure_luminance.lowest",
+        "measure_luminance.highest",
+        "measure_battery",
+        "measure_signal_strength"
+      ],
+      "capabilitiesOptions": {
+        "measure_luminance.average": {
+          "title": {
+            "en": "Average luminance",
+            "pl": "Luminancja (średnia)"
+          }
+        },
+        "measure_luminance.lowest": {
+          "title": {
+            "en": "Lowest luminance",
+            "pl": "Luminancja (min)"
+          }
+        },
+        "measure_luminance.highest": {
+          "title": {
+            "en": "Highest luminance",
+            "pl": "Luminancja (max)"
+          }
+        }
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/HmIP-SLO/assets/images/small.png",
+        "large": "/drivers/HmIP-SLO/assets/images/large.png",
+        "xlarge": "/drivers/HmIP-SLO/assets/images/xlarge.png"
+      },
+      "energy": {
+        "batteries": [
+          "AA",
+          "AA"
+        ]
+      },
+      "pair": [
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "id": "HmIP-SLO"
+    },
+    {
+      "name": {
+        "en": "HmIP-SRH",
+        "pl": "HmIP-SRH"
+      },
+      "class": "sensor",
+      "capabilities": [
+        "homematic_rhs_state",
+        "measure_battery",
+        "measure_signal_strength",
+        "alarm_tamper"
+      ],
+      "energy": {
+        "batteries": [
+          "AAA"
+        ]
+      },
+      "platforms": [
+        "local"
+      ],
+      "uiComponents": {
+        "summary": [
+          "homematic_rhs_state",
+          "measure_battery"
+        ]
+      },
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/HmIP-SRH/assets/images/small.png",
+        "large": "/drivers/HmIP-SRH/assets/images/large.png",
+        "xlarge": "/drivers/HmIP-SRH/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "id": "HmIP-SRH"
+    },
+    {
+      "name": {
+        "en": "HmIP-STHO-A",
+        "pl": "HmIP-STHO-A"
+      },
+      "class": "sensor",
+      "capabilities": [
+        "measure_battery",
+        "measure_humidity",
+        "measure_temperature",
+        "measure_signal_strength"
+      ],
+      "energy": {
+        "batteries": [
+          "AA",
+          "AA"
+        ]
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/HmIP-STHO-A/assets/images/small.png",
+        "large": "/drivers/HmIP-STHO-A/assets/images/large.png",
+        "xlarge": "/drivers/HmIP-STHO-A/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "id": "HmIP-STHO-A"
+    },
+    {
+      "name": {
+        "en": "HmIP-SWDM-2",
+        "pl": "HmIP-SWDM-2"
+      },
+      "class": "sensor",
+      "capabilities": [
+        "measure_battery",
+        "alarm_contact",
+        "measure_signal_strength"
+      ],
+      "energy": {
+        "batteries": [
+          "AAA",
+          "AAA"
+        ]
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/HmIP-SWDM-2/assets/images/small.png",
+        "large": "/drivers/HmIP-SWDM-2/assets/images/large.png",
+        "xlarge": "/drivers/HmIP-SWDM-2/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "id": "HmIP-SWDM-2"
+    }
+  ],
+  "capabilities": {
+    "homematic_rhs_state": {
+      "type": "enum",
+      "values": [
+        {
+          "id": "2",
+          "title": {
+            "en": "Open",
+            "pl": "Otwarte"
+          }
+        },
+        {
+          "id": "1",
+          "title": {
+            "en": "Tilted",
+            "pl": "Uchylone"
+          }
+        },
+        {
+          "id": "0",
+          "title": {
+            "en": "Closed",
+            "pl": "Zamknięte"
+          }
+        }
+      ],
+      "title": {
+        "en": "State",
+        "pl": "Stan"
+      },
+      "uiComponent": "picker",
+      "getable": true,
+      "setable": false
+    }
+  }
+}

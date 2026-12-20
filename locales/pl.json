@@ -1,0 +1,8 @@
+{
+  "pairing": {
+    "not_implemented": "Parowanie przez CCU-Jack nie jest dostępne w tej początkowej wersji."
+  },
+  "device": {
+    "not_implemented": "Komunikacja z urządzeniem przez CCU-Jack nie jest dostępna w tej początkowej wersji."
+  }
+}

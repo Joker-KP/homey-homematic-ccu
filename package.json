@@ -1,0 +1,24 @@
+{
+  "name": "com.homematic.ccu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HomeMatic sensors for Homey through CCU-Jack on a CCU3",
+  "main": "app.js",
+  "type": "commonjs",
+  "license": "GPL-3.0-only",
+  "author": "Joker",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings=0",
+    "build": "homey app build",
+    "validate": "homey app validate --level debug",
+    "validate:publish": "homey app validate --level publish",
+    "start": "homey app run"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0"
+  }
+}

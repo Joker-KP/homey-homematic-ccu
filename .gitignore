@@ -1,0 +1,9 @@
+/env.json
+/node_modules/
+/reference/
+/.homeybuild/
+/.env
+/.env.*
+/coverage/
+*.log
+.DS_Store

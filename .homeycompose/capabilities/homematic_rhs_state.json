@@ -1,0 +1,33 @@
+{
+  "type": "enum",
+  "values": [
+    {
+      "id": "2",
+      "title": {
+        "en": "Open",
+        "pl": "Otwarte"
+      }
+    },
+    {
+      "id": "1",
+      "title": {
+        "en": "Tilted",
+        "pl": "Uchylone"
+      }
+    },
+    {
+      "id": "0",
+      "title": {
+        "en": "Closed",
+        "pl": "Zamknięte"
+      }
+    }
+  ],
+  "title": {
+    "en": "State",
+    "pl": "Stan"
+  },
+  "uiComponent": "picker",
+  "getable": true,
+  "setable": false
+}

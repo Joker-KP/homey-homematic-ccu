@@ -1,0 +1,65 @@
+{
+  "name": {
+    "en": "HmIP-SLO",
+    "pl": "HmIP-SLO"
+  },
+  "class": "sensor",
+  "capabilities": [
+    "measure_luminance.current",
+    "measure_luminance.average",
+    "measure_luminance.lowest",
+    "measure_luminance.highest",
+    "measure_battery",
+    "measure_signal_strength"
+  ],
+  "capabilitiesOptions": {
+    "measure_luminance.average": {
+      "title": {
+        "en": "Average luminance",
+        "pl": "Luminancja (średnia)"
+      }
+    },
+    "measure_luminance.lowest": {
+      "title": {
+        "en": "Lowest luminance",
+        "pl": "Luminancja (min)"
+      }
+    },
+    "measure_luminance.highest": {
+      "title": {
+        "en": "Highest luminance",
+        "pl": "Luminancja (max)"
+      }
+    }
+  },
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "lan"
+  ],
+  "images": {
+    "small": "{{driverAssetsPath}}/images/small.png",
+    "large": "{{driverAssetsPath}}/images/large.png",
+    "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
+  },
+  "energy": {
+    "batteries": [
+      "AA",
+      "AA"
+    ]
+  },
+  "pair": [
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "navigation": {
+        "next": "add_devices"
+      }
+    },
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    }
+  ]
+}

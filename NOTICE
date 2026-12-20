@@ -1,0 +1,29 @@
+HomeMatic — com.homematic.ccu
+Copyright (C) 2026 Joker and contributors
+Licensed under GNU GPL version 3. See LICENSE.
+
+This project is based on the user-supplied HomeMatic Sensors reference app
+(com.homematic.sensors, author identified as Joker in its manifest).
+The reference distribution includes the GNU GPL version 3 license, reproduced
+verbatim in LICENSE. No upstream repository URL was supplied for that app.
+
+Reused reference material:
+- assets/icon.svg
+- drivers/HmIP-{SLO,SRH,STHO-A,SWDM-2}/assets/ icons and product images
+- drivers/*/driver.compose.json metadata and capability declarations (adapted)
+- .homeycompose/capabilities/homematic_rhs_state.json
+
+The app store PNGs are rasterized from the existing reference app SVG icon at
+Homey's required dimensions. Device graphics are copied unchanged. Any marks
+shown in graphics remain the property of their respective owners; no additional
+trademark rights or affiliation are claimed.
+
+Modifications made 2026-12-20:
+New app identity, scaffold entry points, shared placeholder classes, localized
+messages, manifests, development tooling and documentation. Reference runtime
+logic and pairing were replaced with explicit placeholders. Communication via
+CCU-Jack is planned; XML-API polling and synthetic state changes are not included.
+
+CCU-Jack is an external project by Mathias Dzionsko and contributors:
+https://github.com/mdzio/ccu-jack
+It is not bundled with this app.

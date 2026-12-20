@@ -1,0 +1,9 @@
+/reference/
+/docs/
+/scripts/
+/coverage/
+/AGENTS.md
+/CONTRIBUTING.md
+/CHANGELOG.md
+/eslint.config.js
+*.log
