@@ -3,6 +3,68 @@
     "not_implemented": "Parowanie przez CCU-Jack nie jest dostępne w tej początkowej wersji."
   },
   "device": {
-    "not_implemented": "Komunikacja z urządzeniem przez CCU-Jack nie jest dostępna w tej początkowej wersji."
+    "not_implemented": "Komunikacja przez CCU-Jack dla tego modelu nie jest jeszcze dostępna.",
+    "connecting": "Łączenie z CCU-Jack…",
+    "bridge_offline": "CCU-Jack jest niedostępny lub trwa synchronizacja.",
+    "unreachable": "CCU zgłasza brak łączności z czujnikiem.",
+    "fault": "Czujnik zgłasza błąd. Sprawdź ERROR_CODE w ustawieniach aplikacji.",
+    "state_missing": "Oczekiwanie na poprawne dane o stanie i dostępności czujnika.",
+    "update_failed": "Homey nie zastosował danych czujnika. Oczekiwanie na kolejne zgłoszenie."
+  },
+  "states": {
+    "0": "Zamknięte",
+    "1": "Uchylone",
+    "2": "Otwarte"
+  },
+  "errors": {
+    "config": "Podaj poprawne adresy REST i MQTT bez danych logowania w adresie. Użyj osobnych pól nazwy użytkownika i hasła.",
+    "certificate": "Podaj poprawny certyfikat CA w formacie PEM.",
+    "http": "Nie można odczytać CCU-Jack. Sprawdź adres REST, zaporę i certyfikat TLS.",
+    "http_timeout": "CCU-Jack nie odpowiedział na czas.",
+    "response": "CCU-Jack zwrócił nieoczekiwaną odpowiedź. Wymagany jest CCU-Jack 2.4 lub nowszy.",
+    "auth": "CCU-Jack odrzucił dane logowania lub uprawnienia dostępu.",
+    "mqtt": "Nie można połączyć się z MQTT CCU-Jack. Sprawdź adres MQTT, dane logowania, zaporę i certyfikat TLS.",
+    "subscribe": "CCU-Jack nie zezwolił na wymagane subskrypcje MQTT.",
+    "no_state": "Nie wykryto punktu STATE klamki. Usuń urządzenie i sparuj je ponownie.",
+    "connection_missing": "Najpierw skonfiguruj połączenie z CCU-Jack.",
+    "duplicate": "Ten czujnik jest już połączony.",
+    "in_use": "Przed usunięciem połączenia usuń korzystające z niego sparowane urządzenia.",
+    "request": "Nie można wykonać żądania."
+  },
+  "setup": {
+    "title": "Połączenia CCU-Jack",
+    "description": "Połącz się z CCU-Jack zainstalowanym na CCU3. Konto CCU-Jack musi pozwalać na odczyt punktów urządzeń i subskrypcję ich tematów stanu MQTT.",
+    "connection": "Połączenie",
+    "new_connection": "Dodaj połączenie…",
+    "name": "Nazwa połączenia",
+    "rest_url": "Adres REST",
+    "mqtt_url": "Adres MQTT",
+    "username": "Użytkownik CCU-Jack (opcjonalnie)",
+    "password": "Hasło CCU-Jack",
+    "password_hint": "Przy edycji pozostaw puste, aby zachować zapisane hasło.",
+    "clear_password": "Usuń zapisane hasło",
+    "ca": "Certyfikat CA (PEM, opcjonalnie)",
+    "ca_hint": "Jeśli używasz certyfikatu CCU-Jack, wklej zawartość cacert.pem i podaj nazwę hosta lub adres IP objęty certyfikatem serwera. Weryfikacja certyfikatu pozostaje włączona.",
+    "transport_hint": "Domyślne porty: HTTPS 2122 i MQTT przez TLS 8883. Można jawnie wybrać HTTP 2121 i MQTT 1883. Użyj tego samego konta CCU-Jack dla obu usług.",
+    "testing": "Sprawdzanie dostępu REST i MQTT…",
+    "discover": "Wyszukaj czujniki",
+    "save": "Sprawdź i zapisz",
+    "delete": "Usuń połączenie",
+    "confirm_delete": "Usunąć to połączenie CCU-Jack?",
+    "saved": "Połączenie zapisane. Znaleziono __count__ czujników HmIP-SRH. Dodaj je przez ekran dodawania urządzeń Homey."
+  },
+  "settings": {
+    "subtitle": "Wartości HmIP-SRH na żywo i połączenia CCU-Jack",
+    "devices": "Czujniki klamek okiennych",
+    "empty": "Brak sparowanych czujników HmIP-SRH. Dodaj połączenie poniżej, a następnie urządzenie HomeMatic HmIP-SRH w Homey.",
+    "online": "Dostępny",
+    "datapoint": "Kanał / wartość",
+    "value": "Wartość",
+    "unit": "Jednostka",
+    "quality": "Status",
+    "updated": "Czas zgłoszenia",
+    "stale": "Oczekiwanie / ostatnia wartość",
+    "invalid": "Niepoprawne dane",
+    "good": "Poprawny"
   }
 }

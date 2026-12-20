@@ -7,18 +7,24 @@ through CCU-Jack. The minimum Homey version is 12.2.0. Use CommonJS JavaScript,
 two-space indentation, single quotes and semicolons. Use Node.js 24+ for the
 current Homey CLI and keep app code compatible with the target Homey runtime.
 
-The current milestone is a buildable scaffold. Pairing is deliberately blocked;
-communication, capability updates and custom Flows are future increments. Do not
-implement additional milestones unless requested. README.md and
-docs/ARCHITECTURE.md describe the target behavior and implementation order.
+HmIP-SRH is implemented through CCU-Jack: discovery/pairing, MQTT state updates,
+native values, a complete datapoint view and six custom Flow cards. The other
+three device models remain placeholders. Do not implement additional models
+unless requested. README.md and docs/ARCHITECTURE.md describe current behavior.
 
 ## Source map
 
 - `.homeycompose/app.json`: app manifest source.
 - `.homeycompose/capabilities/`: custom `homematic_rhs_state` definition.
 - `drivers/<model>/driver.compose.json`: model metadata and capability contracts.
-- `drivers/<model>/driver.js`, `device.js`: entry points using shared base classes.
+- `drivers/<model>/driver.js`, `device.js`: model entry points; unimplemented
+  models use the shared placeholder classes.
 - `lib/driver.js`, `lib/device.js`: shared placeholder behavior.
+- `lib/ccu-jack/`: configuration, VEAP requests, shared MQTT connections.
+- `lib/srh-state.js`: validated HmIP-SRH state, health and conversions.
+- `app.js`, `api.js`: connection ownership and authenticated settings API.
+- `settings/`: connection editor and realtime datapoint view.
+- `test/`: synthetic protocol fixtures, Homey doubles, broker and UI tests.
 - `locales/`: English and Polish messages; keep keys aligned.
 - `assets/` and `drivers/*/assets/`: existing reference graphics.
 - `reference/`: supplied original project, read for context and leave unchanged.
@@ -51,6 +57,7 @@ Keep `reference/` excluded in both `.gitignore` and `.homeyignore`.
 ```sh
 npm ci
 npm run lint
+npm test
 npm run build
 npm run validate
 npm run validate:publish
@@ -60,8 +67,8 @@ Check `.homeybuild/` contains the app and four drivers but no `reference/` or
 local configuration. Homey build/validation regenerates `app.json` and
 `.homeybuild/`; avoid those commands for a read-only review.
 
-There is no automated behavioral test suite in this scaffold. Add fixture tests
-when implementing transport, conversion, availability or Flow behavior. Cover
+Run the fixture suite when changing transport, conversion, availability, UI or
+Flow behavior. Tests bind only to localhost. Cover
 invalid payloads, duplicate reports, retained values, reconnects and outages.
 Hardware testing needs an explicit target Homey and CCU3. Never use
 `homey app run --clean` unless deleting app data and paired devices is requested.

@@ -15,10 +15,16 @@
     "build": "homey app build",
     "validate": "homey app validate --level debug",
     "validate:publish": "homey app validate --level publish",
-    "start": "homey app run"
+    "start": "homey app run",
+    "test": "node --test --test-timeout=15000 test/*.test.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "eslint": "10.17.0"
+    "aedes": "2.1.0",
+    "eslint": "10.17.0",
+    "jsdom": "27.4.0"
+  },
+  "dependencies": {
+    "mqtt": "5.18.0"
   }
 }

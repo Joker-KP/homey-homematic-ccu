@@ -1,0 +1,94 @@
+{
+  "triggers": [
+    {
+      "id": "HmIP-SRH-changed",
+      "title": {
+        "en": "Handle state changed",
+        "pl": "Zmiana stanu okna"
+      },
+      "titleFormatted": {
+        "en": "Handle state changed: [[state]]",
+        "pl": "Okno zmieniło stan na [[state]]"
+      },
+      "args": [
+        {
+          "name": "state",
+          "type": "dropdown",
+          "title": {
+            "en": "State",
+            "pl": "Stan"
+          },
+          "values": [
+            {
+              "id": "0",
+              "label": {
+                "en": "Closed",
+                "pl": "Zamknięte"
+              }
+            },
+            {
+              "id": "1",
+              "label": {
+                "en": "Tilted",
+                "pl": "Uchylone"
+              }
+            },
+            {
+              "id": "2",
+              "label": {
+                "en": "Open",
+                "pl": "Otwarte"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "HmIP-SRH-state-is",
+      "title": {
+        "en": "Window is [[state]]",
+        "pl": "Okno jest [[state]]"
+      },
+      "titleFormatted": {
+        "en": "Window !{{is|is not}} [[state]]",
+        "pl": "Okno !{{jest|nie jest}} [[state]]"
+      },
+      "args": [
+        {
+          "name": "state",
+          "type": "dropdown",
+          "title": {
+            "en": "State",
+            "pl": "Stan"
+          },
+          "values": [
+            {
+              "id": "0",
+              "label": {
+                "en": "Closed",
+                "pl": "Zamknięte"
+              }
+            },
+            {
+              "id": "1",
+              "label": {
+                "en": "Tilted",
+                "pl": "Uchylone"
+              }
+            },
+            {
+              "id": "2",
+              "label": {
+                "en": "Open",
+                "pl": "Otwarte"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

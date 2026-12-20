@@ -1,0 +1,55 @@
+# Verification
+
+## Local checks
+
+```sh
+npm ci
+npm run lint
+npm test
+npm run build
+npm run validate
+npm run validate:publish
+```
+
+The fixture suite uses synthetic CCU-Jack metadata/process values, a localhost
+HTTP server, an MQTT test broker, a Homey SDK double and a browser DOM. Test serials,
+usernames and passwords are synthetic. It does not access a physical CCU or Homey.
+The tests need permission to bind/connect to localhost.
+
+Coverage includes discovery filtering and duplicate pairing, metadata-driven
+subscriptions, authentication errors, bounded HTTP operations, retained startup
+values, rapid state transitions, duplicate/stale/invalid messages, faults,
+reconnect/resubscription, shared client ownership, shutdown, capability/Flow order,
+aggregate conditions, secret redaction, and connection edits.
+
+Homey validation checks packaging and manifest contracts. It does not prove that
+a physical sensor/firmware supplies each optional datapoint. The mock Homey SDK
+checks integration behavior but does not replace running the app on Homey.
+
+## Hardware checklist
+
+Use an explicitly selected target Homey and CCU3. No hardware verification has
+been performed in this workspace.
+
+1. Install the app with Homey CLI and save working CCU-Jack REST/MQTT endpoints.
+2. Check authentication and certificate trust, then discover and pair at least
+   two HmIP-SRH sensors. Confirm other model types and existing pairings are excluded.
+3. Compare native values and every datapoint row with the CCU-Jack navigator.
+   Confirm the actual channel mapping, handle enum and RSSI encodings.
+4. Move each handle closed → tilted → open and back, including quick changes.
+   Verify one custom trigger per received live transition, with conditions seeing
+   the new value and tags identifying the correct device.
+5. Confirm low battery, tamper, device reachability and explicit error reporting
+   using safe device/CCU facilities. Verify availability recovery.
+6. Restart the app and interrupt/restore CCU-Jack. Confirm unavailable reasons,
+   subscription recovery and no custom handle-change triggers for restored state.
+7. Change connection settings, restart Homey, rename/delete devices and check that
+   clients/listeners are released. Delete a connection after removing its devices.
+8. Check the app settings value view on Homey mobile/web for live updates and safe
+   rendering of device names/values. Compare English and Polish labels.
+
+MQTT retained values hold only the current state. Events while disconnected are
+not recovered. Some HomeMatic IP transmitters need CCU value usage configuration
+to produce notifications; consult CCU-Jack's MQTT documentation if the CCU-Jack
+navigator/broker does not receive expected events. This app does not infer events
+or add polling workarounds for missing notifications.

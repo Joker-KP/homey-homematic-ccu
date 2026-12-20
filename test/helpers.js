@@ -1,0 +1,63 @@
+'use strict';
+
+const http = require('node:http');
+const net = require('node:net');
+const { metadata, serial, values } = require('./fixtures/srh');
+
+async function listen(server) {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  return server.address().port;
+}
+
+async function fixtures(t, { handler, brokerOptions = {} } = {}) {
+  const { Aedes } = await import('aedes');
+  const broker = await Aedes.createBroker(brokerOptions);
+  const mqttServer = net.createServer(broker.handle);
+  const mqttPort = await listen(mqttServer);
+  const requests = [];
+  const server = http.createServer(async (req, res) => {
+    requests.push({ url: req.url, auth: req.headers.authorization });
+    if (handler) return handler(req, res);
+    const url = new URL(req.url, 'http://fixture');
+    res.setHeader('Content-Type', 'application/json');
+    if (url.pathname === '/~query') {
+      res.end(JSON.stringify(url.searchParams.get('~path') === '/device/*' ? [
+        { '~path': `/device/${serial}`, type: 'HmIP-SRH', title: 'Test window' },
+        { '~path': '/device/OTHER001', type: 'HmIP-SLO', title: 'Other model' },
+      ] : metadata));
+    } else if (url.pathname === '/~exgdata') {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      res.end(JSON.stringify({ readResults: body.readPaths.map(path => ({
+        pv: values[path.replace('/device/', 'device/status/')],
+      })) }));
+    } else { res.statusCode = 404; res.end('{}'); }
+  });
+  const restPort = await listen(server);
+  t.after(async () => {
+    await new Promise(resolve => broker.close(resolve));
+    await new Promise(resolve => mqttServer.close(resolve));
+    await new Promise(resolve => server.close(resolve));
+  });
+  return {
+    broker, requests,
+    config: { name: 'Fixture CCU', restUrl: `http://127.0.0.1:${restPort}`, mqttUrl: `mqtt://127.0.0.1:${mqttPort}`, username: '', password: '', ca: '' },
+    publish: (topic, pv) => new Promise((resolve, reject) => broker.publish({
+      topic, payload: Buffer.from(JSON.stringify(pv)), qos: 1, retain: true,
+    }, error => error ? reject(error) : resolve())),
+  };
+}
+
+async function until(predicate, timeout = 3000) {
+  const end = Date.now() + timeout;
+  while (!predicate()) {
+    if (Date.now() > end) throw new Error('Timed out waiting for fixture');
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+}
+
+module.exports = { fixtures, until };

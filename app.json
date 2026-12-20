@@ -45,6 +45,288 @@
   "author": {
     "name": "Joker"
   },
+  "api": {
+    "getConnections": {
+      "method": "GET",
+      "path": "/connections"
+    },
+    "saveConnection": {
+      "method": "POST",
+      "path": "/connections"
+    },
+    "deleteConnection": {
+      "method": "DELETE",
+      "path": "/connections/:id"
+    },
+    "getDevices": {
+      "method": "GET",
+      "path": "/devices"
+    }
+  },
+  "flow": {
+    "triggers": [
+      {
+        "id": "HmIP-SRH-changed-generic",
+        "title": {
+          "en": "Handle state changed",
+          "pl": "Zmiana stanu okna"
+        },
+        "tokens": [
+          {
+            "name": "state",
+            "type": "string",
+            "title": {
+              "en": "State",
+              "pl": "Stan"
+            },
+            "example": {
+              "en": "Open",
+              "pl": "Otwarte"
+            }
+          },
+          {
+            "name": "device",
+            "type": "string",
+            "title": {
+              "en": "Device",
+              "pl": "Urządzenie"
+            },
+            "example": {
+              "en": "Window sensor",
+              "pl": "Czujnik okna"
+            }
+          },
+          {
+            "name": "state_label",
+            "type": "string",
+            "title": {
+              "en": "State name",
+              "pl": "Nazwa stanu"
+            }
+          },
+          {
+            "name": "device_serial",
+            "type": "string",
+            "title": {
+              "en": "Serial number",
+              "pl": "Numer seryjny"
+            }
+          }
+        ]
+      },
+      {
+        "id": "HmIP-SRH-changed",
+        "title": {
+          "en": "Handle state changed",
+          "pl": "Zmiana stanu okna"
+        },
+        "titleFormatted": {
+          "en": "Handle state changed: [[state]]",
+          "pl": "Okno zmieniło stan na [[state]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=HmIP-SRH"
+          },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "pl": "Stan"
+            },
+            "values": [
+              {
+                "id": "0",
+                "label": {
+                  "en": "Closed",
+                  "pl": "Zamknięte"
+                }
+              },
+              {
+                "id": "1",
+                "label": {
+                  "en": "Tilted",
+                  "pl": "Uchylone"
+                }
+              },
+              {
+                "id": "2",
+                "label": {
+                  "en": "Open",
+                  "pl": "Otwarte"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "title": {
+          "en": "!{{All|Not all}} windows are [[state]]",
+          "pl": "!{{Wszystkie|Nie wszystkie}} okna są [[state]]"
+        },
+        "titleFormatted": {
+          "en": "!{{All|Not all}} windows are [[state]]",
+          "pl": "!{{Wszystkie|Nie wszystkie}} okna są [[state]]"
+        },
+        "hint": {
+          "en": "All HmIP-SRH sensors have the same state",
+          "pl": "Wszystkie czujniki okien HmIP-SRH mają zadany stan"
+        },
+        "args": [
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "pl": "Stan"
+            },
+            "values": [
+              {
+                "id": "0",
+                "label": {
+                  "en": "Closed",
+                  "pl": "Zamknięte"
+                }
+              },
+              {
+                "id": "1",
+                "label": {
+                  "en": "Tilted",
+                  "pl": "Uchylone"
+                }
+              },
+              {
+                "id": "2",
+                "label": {
+                  "en": "Open",
+                  "pl": "Otwarte"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "HmIP-SRH-all-same"
+      },
+      {
+        "title": {
+          "en": "!{{Any|None}} window is: [[state]]",
+          "pl": "!{{Dowolne okno jest|Żadne okno nie jest}} [[state]]"
+        },
+        "titleFormatted": {
+          "en": "!{{Any|None}} window is: [[state]]",
+          "pl": "!{{Dowolne okno jest|Żadne okno nie jest}} [[state]]"
+        },
+        "hint": {
+          "en": "Any HmIP-SRH sensor has a given state",
+          "pl": "Dowolny czujnik okna HmIP-SRH ma wskazany stan"
+        },
+        "args": [
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "pl": "Stan"
+            },
+            "values": [
+              {
+                "id": "0",
+                "label": {
+                  "en": "Closed",
+                  "pl": "Zamknięte"
+                }
+              },
+              {
+                "id": "1",
+                "label": {
+                  "en": "Tilted",
+                  "pl": "Uchylone"
+                }
+              },
+              {
+                "id": "2",
+                "label": {
+                  "en": "Open",
+                  "pl": "Otwarte"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "HmIP-SRH-any-have-state"
+      },
+      {
+        "title": {
+          "en": "!{{Any|None}} window is unavailable",
+          "pl": "!{{Dowolne okno jest|Żadne okno nie jest}} niedostępne"
+        },
+        "titleFormatted": {
+          "en": "!{{Any|None}} window is unavailable",
+          "pl": "!{{Dowolne okno jest|Żadne okno nie jest}} niedostępne"
+        },
+        "hint": {
+          "en": "Any HmIP-SRH sensor is unavailable",
+          "pl": "Dowolny czujnik okna HmIP-SRH jest niedostępny"
+        },
+        "id": "HmIP-SRH-any-is-unavailable"
+      },
+      {
+        "id": "HmIP-SRH-state-is",
+        "title": {
+          "en": "Window is [[state]]",
+          "pl": "Okno jest [[state]]"
+        },
+        "titleFormatted": {
+          "en": "Window !{{is|is not}} [[state]]",
+          "pl": "Okno !{{jest|nie jest}} [[state]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=HmIP-SRH"
+          },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "pl": "Stan"
+            },
+            "values": [
+              {
+                "id": "0",
+                "label": {
+                  "en": "Closed",
+                  "pl": "Zamknięte"
+                }
+              },
+              {
+                "id": "1",
+                "label": {
+                  "en": "Tilted",
+                  "pl": "Uchylone"
+                }
+              },
+              {
+                "id": "2",
+                "label": {
+                  "en": "Open",
+                  "pl": "Otwarte"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "drivers": [
     {
       "name": {
@@ -122,7 +404,10 @@
         "homematic_rhs_state",
         "measure_battery",
         "measure_signal_strength",
-        "alarm_tamper"
+        "alarm_tamper",
+        "alarm_battery",
+        "measure_voltage",
+        "measure_signal_strength.ccu"
       ],
       "energy": {
         "batteries": [
@@ -148,6 +433,12 @@
       },
       "pair": [
         {
+          "id": "connect",
+          "navigation": {
+            "next": "list_devices"
+          }
+        },
+        {
           "id": "list_devices",
           "template": "list_devices",
           "navigation": {
@@ -159,6 +450,36 @@
           "template": "add_devices"
         }
       ],
+      "capabilitiesOptions": {
+        "measure_battery": {
+          "title": {
+            "en": "Battery (estimated)",
+            "pl": "Bateria (szacunkowo)"
+          }
+        },
+        "measure_signal_strength": {
+          "title": {
+            "en": "Device signal",
+            "pl": "Sygnał urządzenia"
+          },
+          "units": {
+            "en": "dBm",
+            "pl": "dBm"
+          },
+          "decimals": 0
+        },
+        "measure_signal_strength.ccu": {
+          "title": {
+            "en": "CCU signal",
+            "pl": "Sygnał CCU"
+          },
+          "units": {
+            "en": "dBm",
+            "pl": "dBm"
+          },
+          "decimals": 0
+        }
+      },
       "id": "HmIP-SRH"
     },
     {

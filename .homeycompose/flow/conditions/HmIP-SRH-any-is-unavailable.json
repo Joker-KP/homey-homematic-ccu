@@ -1,0 +1,14 @@
+{
+  "title": {
+    "en": "!{{Any|None}} window is unavailable",
+    "pl": "!{{Dowolne okno jest|Żadne okno nie jest}} niedostępne"
+  },
+  "titleFormatted": {
+    "en": "!{{Any|None}} window is unavailable",
+    "pl": "!{{Dowolne okno jest|Żadne okno nie jest}} niedostępne"
+  },
+  "hint": {
+    "en": "Any HmIP-SRH sensor is unavailable",
+    "pl": "Dowolny czujnik okna HmIP-SRH jest niedostępny"
+  }
+}

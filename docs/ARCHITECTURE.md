@@ -1,77 +1,98 @@
-# CCU-Jack integration plan
+# CCU-Jack integration
 
-This describes intended behavior. The initial scaffold implements only app
-initialization, driver/capability metadata and explicit placeholder messages.
+HmIP-SRH is implemented. The other three model drivers remain placeholders.
 
 ## Data path
 
 ```text
-HmIP sensor -> CCU3 -> CCU-Jack MQTT server -> shared app connection
-                                              -> device capability updates
-                                              -> Homey Flow events
+HmIP-SRH -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
+                                     -> per-device update queue
+                                     -> native capabilities -> custom Flows
+                                     -> live app settings value table
 
-Homey pairing -> CCU-Jack VEAP REST API -> inventory and datapoint metadata
+Pairing/reconnection -> VEAP REST -> inventory / metadata / initial snapshot
 ```
 
-CCU-Jack publishes device changes through MQTT. Its
-[MQTT documentation](https://github.com/mdzio/ccu-jack/wiki/MQTT-Server) describes
-status topics such as `device/status/<serial>/<channel>/<parameter>` and JSON
-process values containing `v` (value), `ts` (timestamp) and `s` (status).
-Datapoint metadata exposes `mqttStatusTopic`; prefer that metadata over guessed
-channel numbers. Most status topics retain the most recent value.
+`lib/ccu-jack/veap.js` uses CCU-Jack 2.4+'s `~query` service to find HmIP-SRH
+inventory and datapoint metadata. Discovered `mqttStatusTopic` values determine
+subscriptions; channel numbers are not assumed. Pairing stores metadata and a
+stable saved-connection ID plus sensor serial, without credentials.
 
-Use the [VEAP API](https://github.com/mdzio/ccu-jack/wiki/VEAP-Dienste) for inventory
-and datapoint metadata during setup and explicit resynchronization. Do not query
-it on a timer for device updates. Transport, ports, credentials and certificate
-trust need configuration in a future increment; none are currently hard-coded.
+`lib/ccu-jack/connection.js` uses MQTT.js with MQTT 3.1.1, clean sessions and QoS 1
+subscriptions. A connection is shared by devices on the same saved CCU. On every
+connect, each device starts a new initialization epoch, subscribes to its topics
+and reads a VEAP `~exgdata` snapshot. That read is a one-off resynchronization,
+not a polling loop. Requests have a full-operation timeout and response size limit.
 
-## Responsibilities
-
-- **App:** own a connection registry keyed by CCU identity and manage shutdown.
-- **Shared CCU-Jack client in lib/:** inventory requests, MQTT subscriptions,
-  payload validation, reconnect/backoff and connection status.
-- **Shared driver:** connection selection and listing supported CCU devices.
-- **Shared device:** subscription lifecycle, common health/battery/signal data
-  and ordered capability updates.
-- **Model device:** explicit datapoint mapping and model-specific conversion.
-- **Flow integration:** reference-compatible window handle triggers/conditions
-  after model behavior is working.
-
-These are responsibilities for later work, not additional client classes already
-present in this scaffold. Use one connection per CCU rather than one per sensor.
+Disconnected clients retry with exponential delay from 1 to 30 seconds; the delay
+resets after a stable connection. Subscription/resynchronization errors also
+reconnect. Removing the last device stops its client and pending retry. App
+shutdown and connection edits dispose of old clients. Generation checks discard
+queued messages belonging to a replaced or deleted device connection.
 
 ## State and events
 
-Initial or retained MQTT messages establish capability state. A later valid
-value change may trigger a Flow. A repeated report of the same value does not
-imply a transition, even if its timestamp is newer. Apply updates in order and
-await capability writes and Flow triggers so quick changes are not reordered.
+`lib/srh-state.js` validates process values, numeric timestamps, status, Boolean
+and numeric types, and the handle enum. It tracks status per datapoint and rejects
+older reports within an epoch. Same-timestamp live transitions remain meaningful;
+MQTT duplicate packets and same-value reports do not invent changes. A delayed
+REST snapshot cannot overwrite equally new or newer MQTT values.
 
-After reconnecting, resubscribe and restore current state without treating the
-retained snapshot as a physical event. Test the chosen subscription QoS and
-session behavior against CCU-Jack. Retained values provide a snapshot, not an
-event history; changes during disconnection cannot be assumed recoverable.
+Retained values and REST snapshots establish state without custom change Flows.
+The first live handle report without a baseline also establishes state. Only a
+later live transition while the device is available can trigger a custom card.
+On reconnect, old capabilities remain last-known values until fresh initialization;
+the diagnostics page marks stale rows. No missed transitions are synthesized.
 
-Track MQTT connectivity separately from CCU/device health, including reachability
-and explicit error datapoints. A quiet sensor is not necessarily offline. Do not
-carry over the reference's assumption that a polling response arrives every minute.
+The Homey device serializes capability writes, availability changes and Flow
+triggers. Both custom triggers see the updated state. Standard capability cards
+are controlled by Homey and have Homey's own initialization semantics.
 
-The polling implementation's synthetic Boolean inversion and CCU LAST_CHANGE
-system-variable workaround do not belong in this data path. Subscribe to actual
-device datapoints. Verify on CCU3 that each target model emits the required events
-before promising complete transition delivery.
+Explicit `UNREACH` and `ERROR_CODE` faults remain distinct from MQTT connectivity
+and missing/invalid process state. Health datapoints present in metadata must be
+initialized before availability. No quiet-time timeout is applied to sensors.
+There is no independent CCU heartbeat: correctness depends on CCU-Jack reporting
+device health and notifications.
 
-## Parity checklist for later increments
+## UI and configuration
 
-- Four model mappings, battery level, signal strength, tamper where applicable,
-  and meaningful availability/errors.
-- `homematic_rhs_state`: `"0"` closed, `"1"` tilted, `"2"` open.
-- Device Flow IDs: `HmIP-SRH-changed`, `HmIP-SRH-state-is`.
-- Global Flow IDs: `HmIP-SRH-changed-generic`, `HmIP-SRH-all-same`,
-  `HmIP-SRH-any-have-state`, `HmIP-SRH-any-is-unavailable`.
-- Suppress initial handle change triggers and verify duplicate/reconnect behavior.
-- Verify every model on Homey with CCU3/CCU-Jack after fixture-based checks.
+Native read-only capabilities show handle position, estimated battery, low battery,
+voltage, both available RSSI directions and tamper. App settings show every
+discovered status datapoint, not only the ones with native capability mappings.
+The browser gets one snapshot via the authenticated app API and subsequent values
+through Homey realtime events, without polling. Values/names are rendered as text.
 
-Custom Flow manifests are deferred until their listeners are implemented.
-The new app ID is separate from `com.homematic.sensors`; existing pairings and
-Flows will not migrate automatically.
+Saved CCU configurations use random persistent IDs. Secrets reside only in app
+settings and are redacted from configuration API responses and pairing results.
+HTTP Basic and MQTT authentication use the same CCU-Jack account. Optional PEM CA
+certificates support local certificate trust without disabling TLS verification.
+HTTP/MQTT plaintext is possible only through explicitly entered plaintext URLs.
+Errors exposed to users/logs are bounded messages without payloads or credentials.
+
+## Flow contracts
+
+The reference custom IDs are retained:
+
+- Device trigger `HmIP-SRH-changed` and condition `HmIP-SRH-state-is`.
+- Global trigger `HmIP-SRH-changed-generic`.
+- Conditions `HmIP-SRH-all-same`, `HmIP-SRH-any-have-state`,
+  `HmIP-SRH-any-is-unavailable`.
+
+State IDs stay `"0"` closed, `"1"` tilted, `"2"` open. The generic trigger retains
+raw string `state` and `device` tags and adds `state_label` and `device_serial`.
+Unlike the reference's vacuous empty-set result, all-windows conditions require
+at least one device. State conditions require availability to avoid using stale
+values from offline devices.
+
+## Sources and next models
+
+- [CCU-Jack MQTT](https://github.com/mdzio/ccu-jack/wiki/MQTT-Server)
+- [VEAP services](https://github.com/mdzio/ccu-jack/wiki/VEAP-Dienste)
+- [CCU-Jack device metadata source](https://github.com/mdzio/ccu-jack/blob/master/vmodel/device.go)
+- [Homey custom views](https://apps.developer.homey.app/advanced/custom-views)
+- [Homey app API/realtime](https://apps.developer.homey.app/advanced/web-api)
+
+Add other model-specific mappings and tests in separate increments. Do not restore
+XML-API polling, the old UDP discovery protocol, LAST_CHANGE variables or inferred
+Boolean inversions. Existing devices from the differently named reference app
+need new pairing; no migration is implemented.

@@ -1,0 +1,14 @@
+body { padding-bottom: 24px; }
+section { margin-bottom: 28px; }
+h2 { font-size: 18px; margin: 20px 0 12px; }
+.buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+.device { border: 1px solid #8885; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+.device h3 { margin: 0 0 6px; }
+.device p { margin: 6px 0 12px; }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+th, td { padding: 8px; border-bottom: 1px solid #8884; text-align: left; vertical-align: top; }
+td { overflow-wrap: anywhere; max-width: 260px; }
+.stale { opacity: .6; }
+textarea { width: 100%; font-family: monospace; }
+#status { white-space: pre-wrap; }

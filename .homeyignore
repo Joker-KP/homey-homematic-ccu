@@ -6,4 +6,5 @@
 /CONTRIBUTING.md
 /CHANGELOG.md
 /eslint.config.js
+/test/
 *.log

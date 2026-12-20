@@ -12,6 +12,7 @@ Reused reference material:
 - drivers/HmIP-{SLO,SRH,STHO-A,SWDM-2}/assets/ icons and product images
 - drivers/*/driver.compose.json metadata and capability declarations (adapted)
 - .homeycompose/capabilities/homematic_rhs_state.json
+- .homeycompose/flow/ and HmIP-SRH driver Flow definitions (adapted)
 
 The app store PNGs are rasterized from the existing reference app SVG icon at
 Homey's required dimensions. Device graphics are copied unchanged. Any marks
@@ -27,3 +28,11 @@ CCU-Jack is planned; XML-API polling and synthetic state changes are not include
 CCU-Jack is an external project by Mathias Dzionsko and contributors:
 https://github.com/mdzio/ccu-jack
 It is not bundled with this app.
+
+Subsequent HmIP-SRH implementation:
+Added a new MQTT/VEAP client, Homey device and pairing lifecycle, sensor conversion,
+settings views, Flow listeners and synthetic protocol/integration tests. Reused
+reference Flow identifiers/definitions with corrected wording and additional tags.
+The reference voltage-based battery estimate and RSSI normalization are adapted
+for validated CCU-Jack process values. MQTT.js and development dependencies carry
+their own licenses in their distributed packages.

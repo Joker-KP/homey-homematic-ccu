@@ -9,7 +9,7 @@ stable and English/Polish translations aligned. Add dependencies only when neede
 and commit the resulting `package-lock.json`. Do not commit credentials, local
 configuration, `node_modules/`, `.homeybuild/` or the supplied `reference/` project.
 
-Run lint, build and Homey validation using the commands in README.md. For future
+Run lint, tests, build and Homey validation using the commands in README.md. For
 communication and event handling, add fixture tests that cover both normal
 updates and failure/reconnect cases. Record hardware testing separately from
 local checks and sanitize device addresses and credentials in shared logs.

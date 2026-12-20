@@ -20,8 +20,20 @@
     "appliances"
   ],
   "tags": {
-    "en": ["HomeMatic", "HmIP", "CCU3", "CCU-Jack", "MQTT"],
-    "pl": ["HomeMatic", "HmIP", "CCU3", "CCU-Jack", "MQTT"]
+    "en": [
+      "HomeMatic",
+      "HmIP",
+      "CCU3",
+      "CCU-Jack",
+      "MQTT"
+    ],
+    "pl": [
+      "HomeMatic",
+      "HmIP",
+      "CCU3",
+      "CCU-Jack",
+      "MQTT"
+    ]
   },
   "permissions": [],
   "images": {
@@ -31,5 +43,23 @@
   },
   "author": {
     "name": "Joker"
+  },
+  "api": {
+    "getConnections": {
+      "method": "GET",
+      "path": "/connections"
+    },
+    "saveConnection": {
+      "method": "POST",
+      "path": "/connections"
+    },
+    "deleteConnection": {
+      "method": "DELETE",
+      "path": "/connections/:id"
+    },
+    "getDevices": {
+      "method": "GET",
+      "path": "/devices"
+    }
   }
 }

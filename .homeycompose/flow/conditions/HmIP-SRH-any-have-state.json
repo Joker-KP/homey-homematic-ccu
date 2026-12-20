@@ -1,0 +1,47 @@
+{
+  "title": {
+    "en": "!{{Any|None}} window is: [[state]]",
+    "pl": "!{{Dowolne okno jest|Żadne okno nie jest}} [[state]]"
+  },
+  "titleFormatted": {
+    "en": "!{{Any|None}} window is: [[state]]",
+    "pl": "!{{Dowolne okno jest|Żadne okno nie jest}} [[state]]"
+  },
+  "hint": {
+    "en": "Any HmIP-SRH sensor has a given state",
+    "pl": "Dowolny czujnik okna HmIP-SRH ma wskazany stan"
+  },
+  "args": [
+    {
+      "name": "state",
+      "type": "dropdown",
+      "title": {
+        "en": "State",
+        "pl": "Stan"
+      },
+      "values": [
+        {
+          "id": "0",
+          "label": {
+            "en": "Closed",
+            "pl": "Zamknięte"
+          }
+        },
+        {
+          "id": "1",
+          "label": {
+            "en": "Tilted",
+            "pl": "Uchylone"
+          }
+        },
+        {
+          "id": "2",
+          "label": {
+            "en": "Open",
+            "pl": "Otwarte"
+          }
+        }
+      ]
+    }
+  ]
+}

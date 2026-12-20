@@ -1,0 +1,49 @@
+{
+  "id": "HmIP-SRH-changed-generic",
+  "title": {
+    "en": "Handle state changed",
+    "pl": "Zmiana stanu okna"
+  },
+  "tokens": [
+    {
+      "name": "state",
+      "type": "string",
+      "title": {
+        "en": "State",
+        "pl": "Stan"
+      },
+      "example": {
+        "en": "Open",
+        "pl": "Otwarte"
+      }
+    },
+    {
+      "name": "device",
+      "type": "string",
+      "title": {
+        "en": "Device",
+        "pl": "Urządzenie"
+      },
+      "example": {
+        "en": "Window sensor",
+        "pl": "Czujnik okna"
+      }
+    },
+    {
+      "name": "state_label",
+      "type": "string",
+      "title": {
+        "en": "State name",
+        "pl": "Nazwa stanu"
+      }
+    },
+    {
+      "name": "device_serial",
+      "type": "string",
+      "title": {
+        "en": "Serial number",
+        "pl": "Numer seryjny"
+      }
+    }
+  ]
+}

@@ -3,6 +3,68 @@
     "not_implemented": "CCU-Jack pairing is not available in this initial version."
   },
   "device": {
-    "not_implemented": "CCU-Jack device communication is not available in this initial version."
+    "not_implemented": "CCU-Jack communication for this model is not implemented yet.",
+    "connecting": "Connecting to CCU-Jack…",
+    "bridge_offline": "CCU-Jack is offline or resynchronizing.",
+    "unreachable": "The CCU reports that the sensor is unreachable.",
+    "fault": "The sensor reports a device error. See app settings for ERROR_CODE.",
+    "state_missing": "Waiting for valid sensor state and health datapoints.",
+    "update_failed": "Homey could not apply the sensor update. Waiting for the next report."
+  },
+  "states": {
+    "0": "Closed",
+    "1": "Tilted",
+    "2": "Open"
+  },
+  "errors": {
+    "config": "Enter valid REST and MQTT URLs without embedded credentials. Use the separate username and password fields.",
+    "certificate": "Enter a valid PEM CA certificate.",
+    "http": "Cannot read CCU-Jack. Check the REST URL, firewall and TLS certificate.",
+    "http_timeout": "CCU-Jack did not respond in time.",
+    "response": "CCU-Jack returned an unexpected response. This app requires CCU-Jack 2.4 or newer.",
+    "auth": "CCU-Jack rejected the credentials or access permissions.",
+    "mqtt": "Cannot connect to CCU-Jack MQTT. Check the MQTT URL, credentials, firewall and TLS certificate.",
+    "subscribe": "CCU-Jack did not grant the required MQTT subscriptions.",
+    "no_state": "No handle STATE datapoint was discovered. Remove and pair the device again.",
+    "connection_missing": "Configure a CCU-Jack connection first.",
+    "duplicate": "This sensor is already connected.",
+    "in_use": "Remove the paired devices using this connection before deleting it.",
+    "request": "The request could not be completed."
+  },
+  "setup": {
+    "title": "CCU-Jack connections",
+    "description": "Connect to CCU-Jack installed on your CCU3. Use a CCU-Jack account with permission to read device datapoints and subscribe to their MQTT status topics.",
+    "connection": "Connection",
+    "new_connection": "Add a connection…",
+    "name": "Connection name",
+    "rest_url": "REST URL",
+    "mqtt_url": "MQTT URL",
+    "username": "CCU-Jack username (optional)",
+    "password": "CCU-Jack password",
+    "password_hint": "Leave blank to keep the saved password when editing.",
+    "clear_password": "Clear the saved password",
+    "ca": "CA certificate (PEM, optional)",
+    "ca_hint": "For CCU-Jack’s own certificate, paste cacert.pem here and use a hostname or IP address covered by its server certificate. Certificate verification stays enabled.",
+    "transport_hint": "Default ports: HTTPS 2122 and MQTT over TLS 8883. HTTP 2121 and MQTT 1883 are also supported when explicitly selected. Use the same CCU-Jack account for both endpoints.",
+    "testing": "Checking REST and MQTT access…",
+    "discover": "Discover sensors",
+    "save": "Test and save",
+    "delete": "Delete connection",
+    "confirm_delete": "Delete this CCU-Jack connection?",
+    "saved": "Connection saved. Found __count__ HmIP-SRH sensors. Add them through Homey’s Add Device screen."
+  },
+  "settings": {
+    "subtitle": "Live HmIP-SRH values and CCU-Jack connections",
+    "devices": "Window handle sensors",
+    "empty": "No paired HmIP-SRH sensors yet. Add a connection below, then add a HomeMatic HmIP-SRH device in Homey.",
+    "online": "Available",
+    "datapoint": "Channel / value",
+    "value": "Value",
+    "unit": "Unit",
+    "quality": "Status",
+    "updated": "Reported at",
+    "stale": "Waiting / last known",
+    "invalid": "Invalid report",
+    "good": "Good"
   }
 }

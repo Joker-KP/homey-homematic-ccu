@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/homey.js" data-origin="settings"></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="settings.js" defer></script>
+</head>
+<body>
+  <header class="homey-header">
+    <h1 class="homey-title">HomeMatic</h1>
+    <p class="homey-subtitle" data-i18n="settings.subtitle"></p>
+  </header>
+  <section>
+    <h2 data-i18n="settings.devices"></h2>
+    <p id="empty" data-i18n="settings.empty"></p>
+    <div id="devices"></div>
+  </section>
+  <section>
+    <h2 data-i18n="setup.title"></h2>
+    <p data-i18n="setup.description"></p>
+    <form id="connection-form">
+      <div class="homey-form-group"><label class="homey-form-label" for="connection" data-i18n="setup.connection"></label><select class="homey-form-select" id="connection"></select></div>
+      <div class="homey-form-group"><label class="homey-form-label" for="name" data-i18n="setup.name"></label><input class="homey-form-input" id="name" maxlength="100"></div>
+      <div class="homey-form-group"><label class="homey-form-label" for="restUrl" data-i18n="setup.rest_url"></label><input class="homey-form-input" id="restUrl" type="url" placeholder="https://ccu3.local:2122" required></div>
+      <div class="homey-form-group"><label class="homey-form-label" for="mqttUrl" data-i18n="setup.mqtt_url"></label><input class="homey-form-input" id="mqttUrl" type="url" placeholder="mqtts://ccu3.local:8883" required></div>
+      <div class="homey-form-group"><label class="homey-form-label" for="username" data-i18n="setup.username"></label><input class="homey-form-input" id="username" autocomplete="username"></div>
+      <div class="homey-form-group"><label class="homey-form-label" for="password" data-i18n="setup.password"></label><input class="homey-form-input" id="password" type="password" autocomplete="new-password"><p class="homey-form-hint" data-i18n="setup.password_hint"></p></div>
+      <div class="homey-form-group"><label><input id="clearPassword" type="checkbox"><span data-i18n="setup.clear_password"></span></label></div>
+      <div class="homey-form-group"><label class="homey-form-label" for="ca" data-i18n="setup.ca"></label><textarea class="homey-form-textarea" id="ca" rows="4"></textarea><p class="homey-form-hint" data-i18n="setup.ca_hint"></p></div>
+      <p class="homey-form-hint" data-i18n="setup.transport_hint"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button id="save" class="homey-button-primary" type="submit" data-i18n="setup.save"></button>
+        <button id="delete" class="homey-button-secondary" type="button" data-i18n="setup.delete"></button>
+      </div>
+    </form>
+  </section>
+</body>
+</html>

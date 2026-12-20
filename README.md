@@ -3,97 +3,157 @@
 A local Homey SDK 3 app for HomeMatic IP sensors connected to a CCU3 running
 [CCU-Jack](https://github.com/mdzio/ccu-jack).
 
-- App ID: `com.homematic.ccu`
-- App name: **HomeMatic**
-- Minimum Homey version: **12.2.0** (as in the reference project)
-- Platform: **Homey Pro / local**
-- License: **GPL-3.0-only**; see [LICENSE](LICENSE)
+- App ID: `com.homematic.ccu`; name: **HomeMatic**
+- Homey **12.2.0+**, local platform
+- CCU-Jack **2.4+**, with its REST API and MQTT server accessible from Homey
+- License: **GPL-3.0-only**; see [LICENSE](LICENSE) and [NOTICE](NOTICE)
 
-## Current status
+## Device support
 
-Version 0.1.0 is a buildable foundation. It includes the app entry point,
-Homey Compose manifests, four driver placeholders, shared driver/device classes,
-English and Polish messages, and reused reference graphics and capability metadata.
+**HmIP-SRH is implemented:** discovery, pairing, live updates, native sensor values,
+a view of all discovered device datapoints, and six custom Flow cards.
+HmIP-SLO, HmIP-STHO-A and HmIP-SWDM-2 remain placeholders with pairing blocked.
 
-Pairing reports that CCU-Jack integration is not implemented. No network
-connections, polling, device updates or custom Flow cards run in this version.
-The drivers reserve the capability definitions for later implementation; their
-presence does not mean that these devices can already be paired.
+Device updates arrive through MQTT. REST is used for discovery and a current-value
+snapshot on connection/reconnection; there is no state polling or LAST_CHANGE
+system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack.
 
-## Planned device support
+## Connect and pair an HmIP-SRH
 
-The functionality target is the four models in `reference/`:
+1. Install CCU-Jack on the CCU3 and pair the sensor with the CCU as usual.
+2. In Homey, choose **Add Device → HomeMatic → HmIP-SRH**.
+3. Select a saved connection or add one using the CCU-Jack REST and MQTT URLs.
+   Typical TLS endpoints are `https://ccu3.local:2122` and
+   `mqtts://ccu3.local:8883`. Replace the host with your CCU3's reachable address.
+4. If authentication is enabled, enter a **CCU-Jack** username and password with
+   access to device metadata/process values and the device MQTT status topics.
+   The same account is used for both endpoints. These are not necessarily your
+   CCU WebUI credentials.
+5. For CCU-Jack's generated certificates, paste its **CA certificate**
+   (`cacert.pem`) into the CA field and use a host/IP covered by the server
+   certificate. Certificate verification remains enabled. Do not paste a private key.
+6. Choose **Discover sensors**, select the discovered HmIP-SRH devices and add them.
 
-| Model | Sensor capabilities to implement |
+You can also configure connections first in **HomeMatic app settings**. Saving
+checks REST and MQTT access before storing the connection. HTTP on port 2121 and
+MQTT on port 1883 are supported when you explicitly choose `http://` and `mqtt://`.
+Connection credentials stay in Homey's app settings and are not copied into device
+identities, pairing results, diagnostic responses or logs.
+
+Saved connections can be edited in app settings; the password stays unchanged when
+its field is left blank. A separate checkbox clears it. Editing a connection
+reconnects its devices without changing their identities. Remove its paired
+sensors before deleting a connection. Different CCUs use separate saved identities
+and shared connections; changing an endpoint should point to the same CCU.
+
+## Values and availability
+
+The Homey device view exposes these read-only sensor capabilities:
+
+| CCU datapoint | Homey value |
 | --- | --- |
-| HmIP-SLO | Current, average, lowest and highest luminance |
-| HmIP-SRH | Window handle state (closed, tilted, open) and tamper alarm |
-| HmIP-STHO-A | Temperature and humidity |
-| HmIP-SWDM-2 | Open/closed contact |
+| `STATE` | Closed (`"0"`), tilted (`"1"`), open (`"2"`) |
+| `OPERATING_VOLTAGE` | Battery voltage and estimated battery percentage |
+| `LOW_BAT` | Low-battery alarm; constrains the battery estimate |
+| `RSSI_DEVICE` | Device signal strength in dBm |
+| `RSSI_PEER` | CCU signal strength in dBm, when reported |
+| `SABOTAGE` | Tamper alarm |
 
-All four also expose battery level and signal strength in their manifests.
-Reference window handle Flow behavior and availability handling are planned too.
-The custom `homematic_rhs_state` values stay `"0"` = closed, `"1"` = tilted,
-`"2"` = open.
+Battery percentage is an estimate using the reference's 1.0–1.5 V range, not a
+percentage reported by the sensor. Missing optional readings are not filled with
+invented defaults.
 
-## Communication direction
+Open **HomeMatic app settings → Window handle sensors** to see **all discovered
+status datapoints**, including configuration/update flags, raw voltage status,
+reachability and error codes. Each row shows channel/name, value, unit, process
+status and the CCU-Jack timestamp. The page receives push updates and marks old
+values while disconnected; it does not poll the CCU or Homey.
 
-Use CCU-Jack's MQTT server for device datapoint notifications and its VEAP REST
-API for discovery and setup. MQTT delivers changes when CCU-Jack receives them
-from the CCU; actual latency still depends on the device and CCU. The app should
-apply received state changes without polling or synthesizing intermediate states.
+MQTT disconnection, missing/invalid state, `UNREACH` and a nonzero `ERROR_CODE`
+produce distinct unavailable reasons. Optional values are shown only when the
+model/firmware exposes them. A quiet sensor is not marked offline merely because
+it has not changed recently. Availability depends on CCU-Jack's reported health
+and is not an independent CCU heartbeat check.
 
-Initial/retained values establish the current state without firing change Flows.
-Reconnects must restore subscriptions and availability without replaying old
-changes as new physical events. See [the architecture plan](docs/ARCHITECTURE.md)
-and the [CCU-Jack MQTT documentation](https://github.com/mdzio/ccu-jack/wiki/MQTT-Server).
+## Flow cards
+
+| Card | Behavior |
+| --- | --- |
+| Handle state changed to… | Trigger for one device and a selected handle state |
+| Handle state changed | App-wide trigger with state ID, device name, translated state name and serial number tags |
+| Window is… | Condition for one available device |
+| All windows are… | At least one paired HmIP-SRH exists, and all are available in the selected state |
+| Any window is… | At least one available HmIP-SRH has the selected state |
+| Any window is unavailable | At least one paired HmIP-SRH is unavailable |
+
+The six custom Flow IDs and original `state`/`device` tags are preserved from the
+reference. The `state` tag is the string `"0"`, `"1"` or `"2"`; `state_label` adds
+its translated name. Homey's standard capability cards cover battery, voltage,
+signal and tamper alarms.
+
+Initial values and reconnect snapshots do not trigger the custom handle-change
+cards. Repeated same-value reports do not generate physical transitions. Updates
+are applied in order before triggering Flows. Retained MQTT values restore the
+latest state; they are not an event history, so transitions during an outage cannot
+be recovered. Homey's built-in capability cards follow Homey's own update behavior.
 
 ## Development
 
-Use Node.js **24 or newer** for the current Homey CLI. The app source uses CommonJS
-JavaScript and targets a Node.js 22-compatible runtime. Homey supplies the `homey`
-module when running the app; do not install the CLI as an app runtime dependency.
+Use Node.js **24+** for the current Homey CLI. App code uses CommonJS JavaScript
+compatible with a Node.js 22 runtime. Homey supplies the `homey` SDK module at
+runtime; the CLI is not an app runtime dependency.
 
 ```sh
 npm install --global homey
 npm ci
 npm run lint
+npm test
 npm run build
 npm run validate
 npm run validate:publish
 ```
 
-`npm run build` invokes `homey app build` and writes `.homeybuild/`. Homey Compose
-also regenerates the root `app.json`; keep that file in version control. Edit
-`.homeycompose/app.json` and `drivers/*/driver.compose.json` as the manifest sources.
-The generated build excludes `reference/`, development tools and local secrets.
+Tests use synthetic CCU-Jack metadata, localhost HTTP and MQTT servers, a Homey
+SDK double and a browser DOM. They do not connect to your CCU3. See
+[docs/TESTING.md](docs/TESTING.md) for the hardware checklist and current limits.
 
-To run the scaffold on your Homey, use `npm start` (`homey app run`). This needs
-a Homey developer account and any Docker setup required by the CLI. Running the
-scaffold currently demonstrates initialization and the unavailable pairing message.
-No CCU3 configuration is required until communication is implemented.
+`npm run build` writes `.homeybuild/` and regenerates the tracked root `app.json`.
+Edit `.homeycompose/app.json`, custom capabilities, Flow definitions and
+`drivers/*/*.compose.json` as sources. Reference files, tests, development tools
+and local secrets are excluded from app builds.
+Validation also recreates `.homeybuild/`; run `npm run build` last when you want
+to keep a complete build artifact with production dependencies.
+
+To run on a selected Homey, use `npm start` (`homey app run`) with the CLI's required
+account and Docker setup. Avoid `--clean`, which deletes app data and pairings.
+
+The Homey CLI may emit Node's `DEP0040` warning from its own `whatwg-url`
+dependency. A temporary way to hide only that warning is:
+
+```sh
+NODE_OPTIONS=--disable-warning=DEP0040 npm run build
+```
 
 ## Layout
 
 ```text
-.homeycompose/         App metadata and custom capability definitions
+.homeycompose/         App metadata, custom capabilities and global Flow cards
 app.json              Generated Homey manifest
-app.js                App lifecycle entry point
-assets/               App icon and store images
-drivers/              HmIP-SLO, HmIP-SRH, HmIP-STHO-A and HmIP-SWDM-2
-lib/                  Shared driver/device skeletons; future CCU-Jack transport
+app.js / api.js       Shared connection ownership and authenticated app API
+assets/               Reused app icon and store images
+lib/ccu-jack/         Configuration, bounded VEAP requests and MQTT lifecycle
+lib/srh-state.js      Validated HmIP-SRH state and capability conversion
+lib/driver.js         Pairing placeholder for the other three models
+lib/device.js         Unavailable placeholder for the other three models
+drivers/HmIP-SRH/     Pairing UI, device lifecycle and custom Flow behavior
+settings/             Connection editor and live datapoint viewer
 locales/              English and Polish application messages
-docs/                 Architecture and incremental implementation plan
-reference/            Original project; excluded from app builds and Git
+test/                 Protocol, device, Flow and UI fixtures/tests
+docs/                 Architecture and verification notes
+reference/            Supplied original project, unchanged and excluded
 ```
 
-## Next increments
-
-1. CCU-Jack connection configuration, VEAP discovery, and shared MQTT connection
-   lifecycle, including authentication and reconnect handling.
-2. Pair and update one sensor model end to end using real CCU-Jack fixtures.
-3. Implement the remaining models, battery/signal information and availability.
-4. Restore the reference custom Flow behavior and verify on Homey and CCU3.
-
-See [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for development
-guidance. See [NOTICE](NOTICE) for reference asset provenance and modification notes.
+See [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for implementation guidance. This app's
+ID is separate from `com.homematic.sensors`; existing pairings/Flows do not migrate
+automatically. The next increment can add another model using the shared transport.

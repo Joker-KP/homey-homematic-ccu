@@ -1,0 +1,36 @@
+'use strict';
+
+const serial = 'TESTSRH001';
+const definitions = [
+  ['0', 'LOW_BAT', 'BOOL', false, ''],
+  ['0', 'UNREACH', 'BOOL', false, ''],
+  ['0', 'ERROR_CODE', 'INTEGER', 0, ''],
+  ['0', 'OPERATING_VOLTAGE', 'FLOAT', 1.4, 'V'],
+  ['0', 'RSSI_DEVICE', 'INTEGER', -63, 'dBm'],
+  ['0', 'RSSI_PEER', 'INTEGER', 189, 'dBm'],
+  ['0', 'SABOTAGE', 'BOOL', false, ''],
+  ['0', 'CONFIG_PENDING', 'BOOL', false, ''],
+  ['1', 'STATE', 'ENUM', 0, ''],
+];
+
+const metadata = definitions.map(([channel, id, type, , unit]) => ({
+  '~path': `/device/${serial}/${channel}/${id}`,
+  mqttStatusTopic: `device/status/${serial}/${channel}/${id}`,
+  title: `Fixture ${id}`, type, id, unit,
+}));
+
+const points = metadata.map(point => ({
+  path: point['~path'], topic: point.mqttStatusTopic, id: point.id,
+  channel: point['~path'].split('/')[3], title: point.title,
+  type: point.type, unit: point.unit, values: [],
+}));
+
+const values = Object.fromEntries(definitions.map(([channel, id, , v]) => [
+  `device/status/${serial}/${channel}/${id}`, { v, ts: 1000, s: 0 },
+]));
+
+function topic(id) {
+  return points.find(point => point.id === id).topic;
+}
+
+module.exports = { serial, metadata, points, values, topic };
