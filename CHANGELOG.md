@@ -5,7 +5,10 @@
 - Implement HmIP-SRH discovery and pairing through configured CCU-Jack connections.
 - Receive validated MQTT updates with shared clients, reconnect/backoff and ordered
   capability/Flow updates, without polling or synthetic transitions.
-- Add native low-battery, voltage and CCU RSSI readings alongside existing values.
+- Add native low-battery and voltage readings alongside existing values.
+- Remove the unusable CCU signal capability from new and existing HmIP-SRH devices;
+  keep RSSI_PEER visible in app settings for reference.
+- Include ERROR_CODE directly in device fault messages in English and Polish.
 - Restore six custom window handle Flow cards with initial/reconnect suppression.
 - Add English/Polish connection setup and a live table of every status datapoint.
 - Add protocol, Homey lifecycle, Flow and UI fixture tests and setup documentation.

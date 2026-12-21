@@ -22,6 +22,7 @@ class MockDevice {
   getCapabilityValue(key) { return this.capabilities.get(key) ?? null; }
   hasCapability(key) { return this.capabilities.has(key); }
   async addCapability(key) { this.capabilities.set(key, null); }
+  async removeCapability(key) { this.capabilities.delete(key); }
   async setCapabilityValue(key, value) {
     await new Promise(resolve => setTimeout(resolve, 1));
     this.capabilities.set(key, value);
@@ -108,6 +109,8 @@ test('device writes are ordered before both Flow triggers; reconnect/configurati
   await device.onInit();
   await until(() => device.getAvailable());
   await device.updates;
+  assert.equal(device.hasCapability('measure_signal_strength.ccu'), false);
+  assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);
   assert.deepEqual(env.triggers, []);
   for (const [v, ts] of [[2, 2000], [1, 2000], [0, 2001]]) await env.publish(topic('STATE'), { v, ts, s: 0 });
   await until(() => env.triggers.length === 6);
@@ -133,6 +136,120 @@ test('device writes are ordered before both Flow triggers; reconnect/configurati
   await env.app.deleteConnection('fixture-ccu');
   assert.deepEqual(env.app.listConnections(), []);
 });
+
+test('app-wide handle changes evaluate all/any conditions after each of two sensors closes', async t => {
+  const env = await setup(t);
+  const serials = [serial, 'TESTSRH002'];
+  const devices = [];
+  for (const sensorSerial of serials) {
+    const sensorPoints = points.map(point => ({
+      ...point, path: point.path.replace(serial, sensorSerial), topic: point.topic.replace(serial, sensorSerial),
+    }));
+    for (const point of sensorPoints) {
+      const pv = { ...values[point.topic.replace(sensorSerial, serial)], ts: 2000 };
+      if (point.id === 'STATE') pv.v = 2;
+      await env.publish(point.topic, pv);
+    }
+    devices.push(new Device(env.homey, env.driver,
+      { id: `fixture-ccu:${sensorSerial}`, serial: sensorSerial, connectionId: 'fixture-ccu' }, { points: sensorPoints }));
+  }
+  env.driver.devices = devices;
+  await Promise.all(devices.map(device => device.onInit()));
+  await until(() => devices.every(device => device.getAvailable()));
+  await Promise.all(devices.map(device => device.updates));
+  assert.deepEqual(env.triggers, []);
+  const evaluate = async state => ({
+    all: await env.listeners.get('HmIP-SRH-all-same')({ state }),
+    any: await env.listeners.get('HmIP-SRH-any-have-state')({ state }),
+  });
+  assert.deepEqual(await evaluate('2'), { all: true, any: true });
+  assert.deepEqual(await evaluate('0'), { all: false, any: false });
+  const evaluations = [];
+  const trigger = env.driver.genericChanged.trigger;
+  env.driver.genericChanged.trigger = async tokens => {
+    await trigger(tokens);
+    evaluations.push({ serial: tokens.device_serial, ...await evaluate('0') });
+  };
+  const sensorTopic = (index, id) => topic(id).replace(serial, serials[index]);
+  await env.publish(sensorTopic(0, 'STATE'), { v: 0, ts: 3000, s: 0 });
+  await until(() => evaluations.length === 1);
+  assert.deepEqual(evaluations[0], { serial, all: false, any: true });
+  await env.publish(sensorTopic(1, 'STATE'), { v: 0, ts: 3000, s: 0 });
+  await until(() => evaluations.length === 2);
+  assert.deepEqual(evaluations[1], { serial: serials[1], all: true, any: true });
+  await env.publish(sensorTopic(1, 'STATE'), { v: 0, ts: 4000, s: 0 });
+  await until(() => devices[1].state.values.get(sensorTopic(1, 'STATE'))?.ts === 4000);
+  await devices[1].updates;
+  assert.equal(evaluations.length, 2);
+  await env.publish(sensorTopic(0, 'ERROR_CODE'), { v: 1, ts: 5000, s: 0 });
+  await until(() => !devices[0].getAvailable());
+  assert.deepEqual(await evaluate('0'), { all: false, any: true });
+  await env.publish(sensorTopic(1, 'UNREACH'), { v: true, ts: 5000, s: 0 });
+  await until(() => !devices[1].getAvailable());
+  assert.deepEqual(await evaluate('0'), { all: false, any: false });
+  assert.equal(await env.listeners.get('HmIP-SRH-any-is-unavailable')(), true);
+  assert.equal(evaluations.length, 2);
+  await Promise.all(devices.map(device => device.onDeleted()));
+});
+
+test('existing devices remove the CCU signal capability and do not restore it after reconnecting', async t => {
+  const env = await setup(t);
+  const device = new Device(env.homey, env.driver,
+    { id: `fixture-ccu:${serial}`, serial, connectionId: 'fixture-ccu' }, { points });
+  device.capabilities.set('measure_signal_strength.ccu', -67);
+  await device.onInit();
+  await until(() => device.getAvailable());
+  await device.updates;
+  assert.equal(device.hasCapability('measure_signal_strength.ccu'), false);
+  assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);
+  await env.publish(topic('RSSI_PEER'), { v: 0, ts: 2000, s: 100 });
+  await device.restartConnection();
+  await until(() => device.getAvailable());
+  await device.updates;
+  assert.equal(device.hasCapability('measure_signal_strength.ccu'), false);
+  assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);
+  await device.onDeleted();
+});
+
+for (const [language, prefix] of [
+  ['pl', 'Czujnik zgłasza błąd. Kod błędu: '],
+  ['en', 'The sensor reports a device error. Error code: '],
+]) {
+  test(`device fault messages show the current validated error code in ${language}`, async t => {
+    const env = await setup(t);
+    const locale = require(`../locales/${language}.json`);
+    env.homey.__ = (key, params = {}) => {
+      const message = key.split('.').reduce((value, part) => value?.[part], locale) || key;
+      return message.replace(/__(\w+)__/g, (match, name) => params[name] ?? match);
+    };
+    await env.publish(topic('ERROR_CODE'), { v: 1, ts: 2000, s: 0 });
+    const device = new Device(env.homey, env.driver,
+      { id: `fixture-ccu:${serial}`, serial, connectionId: 'fixture-ccu' }, { points });
+    await device.onInit();
+    await until(() => device.unavailableReason === `${prefix}1`);
+    assert.equal(device.getAvailable(), false);
+    assert.equal(device.describe().reason, 'device.fault');
+    assert.equal(device.describe().errorCode, 1);
+    await env.publish(topic('ERROR_CODE'), { v: 7, ts: 3000, s: 0 });
+    await until(() => device.unavailableReason === `${prefix}7`);
+    assert.equal(device.describe().errorCode, 7);
+    await env.publish(topic('ERROR_CODE'), { v: 7, ts: 3001, s: 100 });
+    await until(() => device.unavailableReason === locale.device.state_missing);
+    assert.equal(device.describe().errorCode, null);
+    await env.publish(topic('ERROR_CODE'), { v: 7, ts: 4000, s: 0 });
+    await until(() => device.unavailableReason === `${prefix}7`);
+    await env.publish(topic('UNREACH'), { v: true, ts: 5000, s: 0 });
+    await until(() => device.unavailableReason === locale.device.unreachable);
+    await env.publish(topic('UNREACH'), { v: false, ts: 6000, s: 0 });
+    await until(() => device.unavailableReason === `${prefix}7`);
+    await env.publish(topic('ERROR_CODE'), { v: 0, ts: 5000, s: 0 });
+    await until(() => device.getAvailable());
+    assert.equal(device.describe().reason, null);
+    assert.equal(device.describe().errorCode, 0);
+    assert.deepEqual(env.triggers, []);
+    await device.onDeleted();
+  });
+}
 
 test('aggregate conditions return false with no windows and state dropdown matching returns a Boolean', async t => {
   const { listeners } = await setup(t);

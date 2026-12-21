@@ -52,13 +52,16 @@ Explicit `UNREACH` and `ERROR_CODE` faults remain distinct from MQTT connectivit
 and missing/invalid process state. Health datapoints present in metadata must be
 initialized before availability. No quiet-time timeout is applied to sensors.
 There is no independent CCU heartbeat: correctness depends on CCU-Jack reporting
-device health and notifications.
+device health and notifications. Device fault messages include the validated
+`ERROR_CODE`; diagnostic snapshots and realtime updates carry it for the settings
+status message as well.
 
 ## UI and configuration
 
 Native read-only capabilities show handle position, estimated battery, low battery,
-voltage, both available RSSI directions and tamper. App settings show every
-discovered status datapoint, not only the ones with native capability mappings.
+voltage, device RSSI and tamper. App settings show every discovered status
+datapoint, including `RSSI_PEER` for reference. Device initialization removes the former
+`measure_signal_strength.ccu` capability from existing paired sensors.
 The browser gets one snapshot via the authenticated app API and subsequent values
 through Homey realtime events, without polling. Values/names are rendered as text.
 

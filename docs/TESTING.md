@@ -22,6 +22,11 @@ values, rapid state transitions, duplicate/stale/invalid messages, faults,
 reconnect/resubscription, shared client ownership, shutdown, capability/Flow order,
 aggregate conditions, secret redaction, and connection edits.
 
+The two-sensor Flow regression checks app-wide trigger evaluation as each open
+sensor closes: any-closed passes after the first, and all-closed after the last.
+It also checks that repeated reports do not trigger and that faulty or unreachable
+sensors do not satisfy state conditions using their last-known positions.
+
 Homey validation checks packaging and manifest contracts. It does not prove that
 a physical sensor/firmware supplies each optional datapoint. The mock Homey SDK
 checks integration behavior but does not replace running the app on Homey.

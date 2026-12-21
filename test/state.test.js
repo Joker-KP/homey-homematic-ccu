@@ -20,7 +20,7 @@ test('retained startup state exposes all native capabilities without a change tr
   assert.deepEqual(state.capabilities(), {
     homematic_rhs_state: '0', alarm_tamper: false, alarm_battery: false,
     measure_voltage: 1.4, measure_battery: 84,
-    measure_signal_strength: -63, 'measure_signal_strength.ccu': -67,
+    measure_signal_strength: -63,
   });
   assert.equal(state.diagnostics().length, points.length);
   assert.equal(state.diagnostics().find(point => point.id === 'CONFIG_PENDING').pv.v, false);

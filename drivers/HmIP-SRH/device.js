@@ -5,7 +5,7 @@ const { SrhState } = require('../../lib/srh-state');
 
 const CAPABILITIES = [
   'homematic_rhs_state', 'measure_battery', 'measure_signal_strength', 'alarm_tamper',
-  'alarm_battery', 'measure_voltage', 'measure_signal_strength.ccu',
+  'alarm_battery', 'measure_voltage',
 ];
 
 module.exports = class SrhDevice extends Homey.Device {
@@ -14,6 +14,9 @@ module.exports = class SrhDevice extends Homey.Device {
     this.generation = 0;
     this.lifecycle = Promise.resolve();
     this.disposed = false;
+    if (this.hasCapability('measure_signal_strength.ccu')) {
+      await this.removeCapability('measure_signal_strength.ccu');
+    }
     for (const capability of CAPABILITIES) {
       if (!this.hasCapability(capability)) await this.addCapability(capability);
     }
@@ -80,7 +83,7 @@ module.exports = class SrhDevice extends Homey.Device {
   async updateAvailability() {
     this.failure = null;
     const reason = this.state.availability();
-    if (reason) await this.setUnavailable(this.homey.__(reason));
+    if (reason) await this.setUnavailable(this.homey.__(reason, { code: this.state.value('ERROR_CODE') }));
     else if (!this.getAvailable()) await this.setAvailable();
   }
 
@@ -97,6 +100,7 @@ module.exports = class SrhDevice extends Homey.Device {
       connectionId: this.getData().connectionId, available: this.getAvailable(),
       revision: this.revision || 0,
       reason: this.failure || this.state?.availability() || null,
+      errorCode: this.state?.value('ERROR_CODE') ?? null,
       datapoints: this.state?.diagnostics() || [],
     };
   }

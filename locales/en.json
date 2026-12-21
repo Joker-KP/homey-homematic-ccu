@@ -7,7 +7,7 @@
     "connecting": "Connecting to CCU-Jack…",
     "bridge_offline": "CCU-Jack is offline or resynchronizing.",
     "unreachable": "The CCU reports that the sensor is unreachable.",
-    "fault": "The sensor reports a device error. See app settings for ERROR_CODE.",
+    "fault": "The sensor reports a device error. Error code: __code__",
     "state_missing": "Waiting for valid sensor state and health datapoints.",
     "update_failed": "Homey could not apply the sensor update. Waiting for the next report."
   },

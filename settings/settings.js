@@ -50,7 +50,8 @@ function onHomeyReady(Homey) {
     const heading = document.createElement('h3');
     heading.textContent = device.name;
     const health = document.createElement('p');
-    health.textContent = `${device.serial} · ${Homey.__(device.available ? 'settings.online' : (device.reason || 'device.connecting'))}`;
+    const reason = device.available ? 'settings.online' : (device.reason || 'device.connecting');
+    health.textContent = `${device.serial} · ${Homey.__(reason, { code: device.errorCode })}`;
     const scroll = document.createElement('div');
     scroll.className = 'table-scroll';
     const table = document.createElement('table');

@@ -56,7 +56,6 @@ The Homey device view exposes these read-only sensor capabilities:
 | `OPERATING_VOLTAGE` | Battery voltage and estimated battery percentage |
 | `LOW_BAT` | Low-battery alarm; constrains the battery estimate |
 | `RSSI_DEVICE` | Device signal strength in dBm |
-| `RSSI_PEER` | CCU signal strength in dBm, when reported |
 | `SABOTAGE` | Tamper alarm |
 
 Battery percentage is an estimate using the reference's 1.0–1.5 V range, not a
@@ -69,8 +68,13 @@ reachability and error codes. Each row shows channel/name, value, unit, process
 status and the CCU-Jack timestamp. The page receives push updates and marks old
 values while disconnected; it does not poll the CCU or Homey.
 
+`RSSI_PEER` remains visible in app settings for reference, but has no device
+capability. Existing paired devices remove the former CCU signal capability
+automatically when the app initializes.
+
 MQTT disconnection, missing/invalid state, `UNREACH` and a nonzero `ERROR_CODE`
-produce distinct unavailable reasons. Optional values are shown only when the
+produce distinct unavailable reasons. Device fault messages include the reported
+`ERROR_CODE` directly. Optional values are shown only when the
 model/firmware exposes them. A quiet sensor is not marked offline merely because
 it has not changed recently. Availability depends on CCU-Jack's reported health
 and is not an independent CCU heartbeat check.
@@ -90,6 +94,13 @@ The six custom Flow IDs and original `state`/`device` tags are preserved from th
 reference. The `state` tag is the string `"0"`, `"1"` or `"2"`; `state_label` adds
 its translated name. Homey's standard capability cards cover battery, voltage,
 signal and tamper alarms.
+
+The all/any cards are **And… conditions**. To run a Flow when the last window
+closes, use **When… HomeMatic → Handle state changed** (the app-wide trigger),
+**And… All windows are Closed**, then your action. A trigger for one selected
+sensor only starts the Flow when that sensor changes. All windows must also be
+available: a sensor reporting an error or unreachable status prevents the all-closed
+condition from passing, even if its last-known handle position is Closed.
 
 Initial values and reconnect snapshots do not trigger the custom handle-change
 cards. Repeated same-value reports do not generate physical transitions. Updates

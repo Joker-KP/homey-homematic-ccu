@@ -9,8 +9,9 @@ const { points, values } = require('./fixtures/srh');
 const { until } = require('./helpers');
 const locale = require('../locales/en.json');
 
-function translate(key) {
-  return key.split('.').reduce((value, part) => value?.[part], locale) || key;
+function translate(key, params = {}) {
+  const message = key.split('.').reduce((value, part) => value?.[part], locale) || key;
+  return message.replace(/__(\w+)__/g, (match, name) => params[name] ?? match);
 }
 
 test('settings render every datapoint safely, update from push events and keep saved passwords blank', async t => {
@@ -42,14 +43,28 @@ test('settings render every datapoint safely, update from push events and keep s
   assert.equal(document.querySelectorAll('article img').length, 0);
   assert.equal(document.getElementById('empty').hidden, true);
   assert.match(document.querySelector('tbody').textContent, /CONFIG_PENDING/);
+  assert.match(document.querySelector('tbody').textContent, /RSSI_PEER/);
+  assert.match(document.querySelector('tbody').textContent, /RSSI_DEVICE/);
   const updated = { ...structuredClone(device), revision: 2 };
   updated.datapoints.find(point => point.id === 'STATE').pv = { v: 2, ts: 2000, s: 0 };
+  updated.datapoints.find(point => point.id === 'RSSI_PEER').pv = { v: 0, ts: 2000, s: 100 };
   events.get('srh_device')(updated);
+  const peerRow = [...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('0/RSSI_PEER'));
+  assert.equal(peerRow.cells[1].textContent, '0');
+  assert.equal(peerRow.cells[3].textContent, '100');
   const stateRow = [...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('1/STATE'));
   assert.equal(stateRow.cells[1].textContent, '2');
   events.get('srh_device')({ ...device, revision: 1 });
   const currentRow = [...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('1/STATE'));
   assert.equal(currentRow.cells[1].textContent, '2');
+  events.get('srh_device')({ ...updated, revision: 3, available: false, reason: 'device.fault', errorCode: 1 });
+  assert.equal(document.querySelector('article p').textContent,
+    'TESTSRH001 · The sensor reports a device error. Error code: 1');
+  events.get('srh_device')({ ...updated, revision: 4, available: false, reason: 'device.fault', errorCode: 7 });
+  assert.equal(document.querySelector('article p').textContent,
+    'TESTSRH001 · The sensor reports a device error. Error code: 7');
+  events.get('srh_device')({ ...updated, revision: 5, available: true, reason: null, errorCode: 0 });
+  assert.equal(document.querySelector('article p').textContent, 'TESTSRH001 · Available');
   const select = document.getElementById('connection');
   select.value = 'fixture-ccu';
   select.dispatchEvent(new dom.window.Event('change'));

@@ -10,8 +10,7 @@
     "measure_signal_strength",
     "alarm_tamper",
     "alarm_battery",
-    "measure_voltage",
-    "measure_signal_strength.ccu"
+    "measure_voltage"
   ],
   "energy": {
     "batteries": [
@@ -57,25 +56,14 @@
   "capabilitiesOptions": {
     "measure_battery": {
       "title": {
-        "en": "Battery (estimated)",
-        "pl": "Bateria (szacunkowo)"
+        "en": "Battery",
+        "pl": "Bateria"
       }
     },
     "measure_signal_strength": {
       "title": {
-        "en": "Device signal",
-        "pl": "Sygnał urządzenia"
-      },
-      "units": {
-        "en": "dBm",
-        "pl": "dBm"
-      },
-      "decimals": 0
-    },
-    "measure_signal_strength.ccu": {
-      "title": {
-        "en": "CCU signal",
-        "pl": "Sygnał CCU"
+        "en": "Signal strength",
+        "pl": "Siła sygnału"
       },
       "units": {
         "en": "dBm",
