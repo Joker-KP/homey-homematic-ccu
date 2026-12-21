@@ -13,6 +13,7 @@ const { fixtures, until } = require('./helpers');
 const slo = require('./fixtures/slo');
 const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
+const ps = require('./fixtures/ps');
 
 test('discover supported models, filter each driver, derive topics and read a bounded snapshot', async t => {
   const { config, requests } = await fixtures(t);
@@ -23,11 +24,14 @@ test('discover supported models, filter each driver, derive topics and read a bo
     { serial, name: 'Test window' }, { serial: slo.serial, name: 'Test light sensor' },
     { serial: stho.serial, name: 'Test outdoor sensor' },
     { serial: swdm.serial, name: 'Test magnetic contact' },
+    { serial: ps.serial, name: 'Test plug' },
   ]);
   assert.deepEqual(await client.discover('HmIP-SRH'), [{ serial, name: 'Test window' }]);
   assert.deepEqual(await client.discover('HmIP-SLO'), [{ serial: slo.serial, name: 'Test light sensor' }]);
   assert.deepEqual(await client.discover('HmIP-STHO-A'), [{ serial: stho.serial, name: 'Test outdoor sensor' }]);
   assert.deepEqual(await client.discover('HmIP-SWDM-2'), [{ serial: swdm.serial, name: 'Test magnetic contact' }]);
+  assert.deepEqual(await client.discover('HmIP-PS-2'), [{ serial: ps.serial, name: 'Test plug' }]);
+  assert.deepEqual(await client.datapoints(ps.serial), ps.points);
   assert.deepEqual(await client.datapoints(swdm.serial), swdm.points);
   assert.deepEqual(await client.datapoints(stho.serial), stho.points);
   assert.deepEqual(await client.datapoints(slo.serial), slo.points);
@@ -53,6 +57,47 @@ test('HTTP authentication failures, malformed responses, stalled bodies and size
   await assert.rejects(client.request('/invalid'), /errors.response/);
   await assert.rejects(client.request('/large'), /errors.response/);
   await assert.rejects(client.request('/stall'), /errors.http_timeout/);
+});
+
+test('VEAP switch writes preserve Boolean false and require per-entry acknowledgement without exposing server details', async t => {
+  let reply = { writeErrors: [null], readResults: [] };
+  let status = 200;
+  const bodies = [];
+  const { config } = await fixtures(t, { handler: async (req, res) => {
+    assert.equal(req.method, 'PUT');
+    assert.equal(req.url, '/~exgdata');
+    assert.equal(req.headers.authorization, `Basic ${Buffer.from('fixture-user:fixture-password').toString('base64')}`);
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    bodies.push(JSON.parse(Buffer.concat(chunks).toString()));
+    res.statusCode = status;
+    res.end(JSON.stringify(reply));
+  } });
+  const client = new VeapClient({ ...config, username: 'fixture-user', password: 'fixture-password' });
+  const point = ps.points.find(point => point.channel === '3' && point.id === 'STATE');
+  for (const value of [true, false]) {
+    await client.writeBoolean(point, value);
+    assert.deepEqual(bodies.at(-1), { readPaths: [], writePVs: [{ path: point.path, pv: { v: value } }] });
+  }
+  for (const invalid of [null, {}, { writeErrors: [] }, { writeErrors: [null, null] }]) {
+    reply = invalid;
+    await assert.rejects(client.writeBoolean(point, true), /^Error: errors.response$/);
+  }
+  for (const [error, expected] of [[{ code: 403, message: 'private server detail' }, 'auth'],
+    [{ code: 500, message: 'private server detail' }, 'switch_failed'], ['invalid', 'switch_failed']]) {
+    reply = { writeErrors: [error] };
+    await assert.rejects(client.writeBoolean(point, true), new RegExp(`^Error: errors.${expected}$`));
+  }
+  status = 401;
+  await assert.rejects(client.writeBoolean(point, false), /errors.auth/);
+  const count = bodies.length;
+  for (const invalid of [{ ...point, operations: 5 }, { ...point, operations: 10 },
+    { ...point, type: 'INTEGER' }, { ...point, path: '/sysvar/123' },
+    { ...point, path: point.path + '?writepv=true' }]) {
+    await assert.rejects(client.writeBoolean(invalid, true), /errors.no_switch/);
+  }
+  await assert.rejects(client.writeBoolean(point, 'false'), /errors.no_switch/);
+  assert.equal(bodies.length, count);
 });
 
 test('real MQTT retained initialization, rapid updates, outages and resubscription preserve state without replay', async t => {

@@ -7,12 +7,14 @@ through CCU-Jack. The minimum Homey version is 12.2.0. Use CommonJS JavaScript,
 two-space indentation, single quotes and semicolons. Use Node.js 24+ for the
 current Homey CLI and keep app code compatible with the target Homey runtime.
 
-HmIP-SRH, HmIP-SLO, HmIP-STHO-A and HmIP-SWDM-2 are implemented through CCU-Jack:
+HmIP-SRH, HmIP-SLO, HmIP-STHO-A, HmIP-SWDM-2 and HmIP-PS-2 are implemented through CCU-Jack:
 discovery/pairing, MQTT updates, native values and a complete datapoint view.
 SRH has six custom Flow cards; SLO has four illuminance-change triggers; STHO-A
 uses Homey's standard temperature and humidity Flow cards. SWDM-2 has a contact
 change trigger that preserves each received live edge, including rapid Boolean
-changes with identical timestamps. Do not implement additional models unless
+changes with identical timestamps. PS-2 uses Homey's standard on/off actions,
+read-only relay feedback and explicit VEAP writes to the first writable virtual
+STATE channel selected from metadata. Do not implement additional models unless
 requested. README.md and docs/ARCHITECTURE.md describe current behavior.
 
 ## Source map
@@ -49,6 +51,9 @@ bundle them in the app. Keep existing graphics unchanged unless requested.
 
 - Receive device datapoints through CCU-Jack MQTT subscriptions.
 - Use VEAP REST for inventory, metadata and explicit state initialization.
+- For PS-2 on/off actions, validate the individual VEAP write result and await
+  matching relay feedback. Reject offline/obsolete commands and never replay
+  them after an outage or connection change.
 - Use bounded, user-initiated eQ-3 UDP discovery only to locate CCU3 controllers.
   Treat replies as connection suggestions; validate REST/MQTT access before saving.
   Do not bring back XML-API polling, LAST_CHANGE variables or inferred Boolean
@@ -79,7 +84,7 @@ npm run validate
 npm run validate:publish
 ```
 
-Check `.homeybuild/` contains the app and four drivers but no development files or
+Check `.homeybuild/` contains the app and five drivers but no development files or
 local configuration. Homey build/validation regenerates `app.json` and
 `.homeybuild/`; avoid those commands for a read-only review.
 

@@ -454,6 +454,74 @@
   "drivers": [
     {
       "name": {
+        "en": "HmIP-PS-2",
+        "pl": "HmIP-PS-2"
+      },
+      "class": "socket",
+      "capabilities": [
+        "onoff",
+        "measure_signal_strength",
+        "measure_temperature",
+        "alarm_heat"
+      ],
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/HmIP-PS-2/assets/images/small.png",
+        "large": "/drivers/HmIP-PS-2/assets/images/large.png"
+      },
+      "pair": [
+        {
+          "id": "connect",
+          "navigation": {
+            "next": "list_devices"
+          }
+        },
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "capabilitiesOptions": {
+        "measure_signal_strength": {
+          "title": {
+            "en": "Signal strength",
+            "pl": "Siła sygnału"
+          },
+          "units": {
+            "en": "dBm",
+            "pl": "dBm"
+          },
+          "decimals": 0
+        },
+        "measure_temperature": {
+          "title": {
+            "en": "Device temperature",
+            "pl": "Temperatura urządzenia"
+          },
+          "decimals": 1
+        }
+      },
+      "uiComponents": {
+        "summary": [
+          "onoff"
+        ]
+      },
+      "id": "HmIP-PS-2"
+    },
+    {
+      "name": {
         "en": "HmIP-SLO",
         "pl": "HmIP-SLO"
       },

@@ -17,17 +17,20 @@ voltage, signal strength, a complete datapoint view and four custom Flow cards.
 **HmIP-STHO-A is implemented:** discovery, pairing, temperature, humidity, battery,
 voltage, signal strength and a complete datapoint view.
 **HmIP-SWDM-2 is implemented:** discovery, pairing, contact state, battery, voltage,
-signal strength, optional tamper alarm, a complete datapoint view and a contact-change
-Flow card. All four models use the same saved CCU-Jack connections.
+signal strength, a complete datapoint view and a contact-change Flow card.
+**HmIP-PS-2 is implemented:** discovery, pairing, on/off control and relay feedback,
+signal strength, device temperature, overheating alarm and a complete datapoint view.
+All five models use the same saved CCU-Jack connections.
 
 Device updates arrive through MQTT. REST is used for discovery and a current-value
-snapshot on connection/reconnection; there is no state polling or LAST_CHANGE
+snapshot on connection/reconnection, and explicit plug switching commands; there is no state polling or LAST_CHANGE
 system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack.
 
-## Connect and pair a sensor
+## Connect and pair a device
 
-1. Install CCU-Jack on the CCU3 and pair the sensor with the CCU as usual.
-2. In Homey, choose **Add Device → HomeMatic CCU → HmIP-SRH**, **HmIP-SLO**, **HmIP-STHO-A** or **HmIP-SWDM-2**.
+1. Install CCU-Jack on the CCU3 and pair the device with the CCU as usual.
+2. In Homey, choose **Add Device → HomeMatic CCU → HmIP-SRH**, **HmIP-SLO**,
+   **HmIP-STHO-A**, **HmIP-SWDM-2** or **HmIP-PS-2**.
 3. Select a saved connection or choose **Find CCUs**, select your CCU3 and choose
    **Use selected CCU** to fill suggested CCU-Jack REST and MQTT URLs. You can also
    enter the URLs manually.
@@ -37,10 +40,11 @@ system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack
    access to device metadata/process values and the device MQTT status topics.
    The same account is used for both endpoints. These are not necessarily your
    CCU WebUI credentials.
+   For HmIP-PS-2 control, this account also needs permission to write its switch `STATE` datapoint.
 5. For CCU-Jack's generated certificates, paste its **CA certificate**
    (`cacert.pem`) into the CA field and use a host/IP covered by the server
    certificate. Certificate verification remains enabled. Do not paste a private key.
-6. Choose **Discover sensors**, select the discovered devices for that model and add them.
+6. Choose **Discover devices**, select the discovered devices for that model and add them.
 
 You can also configure connections first in **HomeMatic CCU app settings → CCU connections**. Saving
 checks REST and MQTT access before storing the connection. HTTP on port 2121 and
@@ -174,21 +178,53 @@ actual sensor/firmware, including any configured transmission delay or debounce.
 The app cannot reconstruct pulses that the sensor or CCU does not report, or
 recover a history of transitions during an outage from the retained final value.
 
-App settings have two tabs, **CCU connections** first and **Live sensors** second.
+The HmIP-PS-2 pluggable switch exposes:
+
+| CCU datapoint | Homey capability |
+| --- | --- |
+| Read-only relay `STATE` (normally channel 2) | `onoff`: actual relay state |
+| First writable virtual-channel `STATE` (normally channel 3) | Homey on/off control |
+| `RSSI_DEVICE` | `measure_signal_strength` in dBm |
+| `ACTUAL_TEMPERATURE`, when discovered | `measure_temperature`, titled Device temperature |
+| `ERROR_OVERHEAT`, when discovered | `alarm_heat` and an overheating unavailable reason |
+
+Use the device tile or Homey's standard **Turn on**, **Turn off** and **Toggle** Flow
+actions. The app selects separate Boolean feedback and writable command datapoints
+using CCU-Jack's `operations` metadata, rather than assuming a channel number.
+Other virtual channels remain visible in diagnostics; their state does not replace
+the physical relay feedback. Existing CCU channel links and programs still apply,
+so another virtual channel can keep the relay on even after an off command.
+
+Commands use one bounded VEAP `PUT /~exgdata` write and check its individual
+`writeErrors` result. The action waits up to 10 seconds for matching valid relay
+feedback, including time spent waiting for the REST acknowledgement. Requests also
+have a 10-second HTTP limit. A rejected, unconfirmed or interrupted command fails
+the Homey action. Commands run in order and are never retried automatically;
+outages, connection edits, deletion and shutdown invalidate queued commands.
+An in-flight command may already have reached the CCU even if its acknowledgement
+or confirmation is lost. Inspect the relay state before repeating an action.
+
+The plug has mains power and exposes no battery estimate or measured consumption.
+Device temperature is an internal diagnostic, not room temperature. Missing
+optional readings remain unknown; discovered health and overheating datapoints
+must be valid before the plug becomes available. All discovered datapoints appear
+in app settings. The bundled HMIP-PS graphics and MIT notice are recorded in NOTICE.
+
+App settings have two tabs, **CCU connections** first and **Live devices** second.
 The connection form groups controller details, service URLs and sign-in/certificate
 settings; longer instructions are under **Connection help**. Switching tabs keeps
 unsaved form entries and live updates. The last selected tab is remembered locally;
 connection details and credentials are not stored in browser storage.
 
-Open **HomeMatic CCU app settings → Live sensors** for compact cards showing each
-sensor's name, model, availability and validated main readings, plus its estimated
-battery level. Invalid or unavailable readings show an unknown value rather than
+Open **HomeMatic CCU app settings → Live devices** for compact cards showing each
+device's name, model, availability and validated main readings, plus estimated
+battery level for battery-powered sensors. Invalid or unavailable readings show an unknown value rather than
 falling back to raw datapoints. Expand **All datapoints** on a card to see **all discovered
 status datapoints**, including configuration/update flags, raw voltage status,
 reachability and error codes. Each row shows channel/name, value, unit, process
 status and the CCU-Jack timestamp. The page receives push updates and marks old
 values while disconnected; it does not poll the CCU or Homey. Expanded tables stay
-open during updates. With no paired sensors, a shortcut opens the connections tab.
+open during updates. With no paired devices, a shortcut opens the connections tab.
 
 `RSSI_PEER` remains visible in app settings for reference, but has no device
 capability. Existing paired devices remove the former CCU signal capability
@@ -242,8 +278,13 @@ when both edges of short contact pulses matter. It fires after the corresponding
 capability update, once per validated live transition while available, including
 closing transitions. Startup, retained reports, REST snapshots, recovery from
 invalid state and unchanged reports establish state without this custom trigger.
-Homey's standard contact, battery, voltage, signal and tamper cards/tags remain
+Homey's standard contact, battery, voltage and signal cards/tags remain
 available; their initialization and trigger behavior is controlled by Homey.
+
+HmIP-PS-2 uses Homey's standard `onoff` action, condition and change cards, plus
+temperature, signal and heat-alarm cards. It adds no custom Flow cards. MQTT state
+updates never invoke switching actions. Homey controls standard-card behavior
+during initialization, retained updates and recovery.
 
 Initial values and reconnect snapshots do not trigger the custom sensor-change
 cards. Repeated same-value reports do not generate physical transitions. Updates

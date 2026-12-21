@@ -6,6 +6,7 @@ const { metadata, serial, values } = require('./fixtures/srh');
 const slo = require('./fixtures/slo');
 const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
+const ps = require('./fixtures/ps');
 
 async function listen(server) {
   await new Promise((resolve, reject) => {
@@ -22,7 +23,8 @@ async function fixtures(t, { handler, brokerOptions = {} } = {}) {
   const mqttPort = await listen(mqttServer);
   const requests = [];
   const server = http.createServer(async (req, res) => {
-    requests.push({ url: req.url, auth: req.headers.authorization });
+    const request = { url: req.url, auth: req.headers.authorization };
+    requests.push(request);
     if (handler) return handler(req, res);
     const url = new URL(req.url, 'http://fixture');
     res.setHeader('Content-Type', 'application/json');
@@ -33,17 +35,20 @@ async function fixtures(t, { handler, brokerOptions = {} } = {}) {
         { '~path': `/device/${slo.serial}`, type: 'HmIP-SLO', title: 'Test light sensor' },
         { '~path': `/device/${stho.serial}`, type: 'HmIP-STHO-A', title: 'Test outdoor sensor' },
         { '~path': `/device/${swdm.serial}`, type: 'HmIP-SWDM-2', title: 'Test magnetic contact' },
+        { '~path': `/device/${ps.serial}`, type: 'HmIP-PS-2', title: 'Test plug' },
         { '~path': '/device/OTHER001', type: 'UNSUPPORTED', title: 'Other model' },
       ] : mask === `/device/${slo.serial}/*/*` ? slo.metadata
         : mask === `/device/${stho.serial}/*/*` ? stho.metadata
-          : mask === `/device/${swdm.serial}/*/*` ? swdm.metadata : metadata));
+          : mask === `/device/${swdm.serial}/*/*` ? swdm.metadata
+            : mask === `/device/${ps.serial}/*/*` ? ps.metadata : metadata));
     } else if (url.pathname === '/~exgdata') {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString());
+      request.body = body;
       res.end(JSON.stringify({ readResults: body.readPaths.map(path => ({
-        pv: { ...values, ...slo.values, ...stho.values, ...swdm.values }[path.replace('/device/', 'device/status/')],
-      })) }));
+        pv: { ...values, ...slo.values, ...stho.values, ...swdm.values, ...ps.values }[path.replace('/device/', 'device/status/')],
+      })), writeErrors: body.writePVs.map(() => null) }));
     } else { res.statusCode = 404; res.end('{}'); }
   });
   const restPort = await listen(server);

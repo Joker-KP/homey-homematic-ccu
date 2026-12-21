@@ -9,6 +9,7 @@ const { points, values } = require('./fixtures/srh');
 const slo = require('./fixtures/slo');
 const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
+const ps = require('./fixtures/ps');
 const { until } = require('./helpers');
 const locale = require('../locales/en.json');
 const discoveredCcu = {
@@ -57,7 +58,7 @@ test('settings put CCU connections first, group the form and preserve drafts and
   const { dom, document, events, requests } = await settingsPage(t, { devices: [device] });
   const [connectionsTab, devicesTab] = document.querySelectorAll('[role="tab"]');
   assert.equal(connectionsTab.textContent, 'CCU connections');
-  assert.equal(devicesTab.textContent, 'Live sensors');
+  assert.equal(devicesTab.textContent, 'Live devices');
   assert.equal(connectionsTab.getAttribute('aria-selected'), 'true');
   assert.equal(document.getElementById('connections-panel').hidden, false);
   assert.equal(document.getElementById('devices-panel').hidden, true);
@@ -97,7 +98,7 @@ test('tabs restore the last view, support keyboard navigation and link empty sen
   const { dom, document } = await settingsPage(t, { tab: 'devices', language: 'pl' });
   const [connectionsTab, devicesTab] = document.querySelectorAll('[role="tab"]');
   assert.equal(connectionsTab.textContent, 'Połączenia CCU');
-  assert.equal(devicesTab.textContent, 'Czujniki na żywo');
+  assert.equal(devicesTab.textContent, 'Urządzenia na żywo');
   assert.equal(document.getElementById('devices-panel').hidden, false);
   assert.equal(devicesTab.tabIndex, 0);
   assert.equal(connectionsTab.tabIndex, -1);
@@ -153,6 +154,31 @@ test('sensor summaries use validated capabilities, preserve zero/false and keep 
   assert.equal(reading('contact', 'alarm_contact').textContent, 'Otwarte');
 });
 
+for (const language of ['en', 'pl']) {
+  test(`PS-2 settings show live relay feedback, device temperature and every datapoint without a battery in ${language}`, async t => {
+    const device = { id: 'plug', model: 'HmIP-PS-2', name: 'Plug', serial: ps.serial, available: true,
+      capabilities: { onoff: false, measure_temperature: 0 },
+      datapoints: ps.points.map(point => ({ ...point, pv: ps.values[point.topic], current: true })) };
+    const { document, events } = await settingsPage(t, { devices: [device], language });
+    const container = document.querySelector('[data-id="plug"]');
+    const reading = container.querySelector('[data-capability="onoff"] dd');
+    const messages = require(`../locales/${language}.json`);
+    assert.equal(reading.textContent, messages.states.off);
+    assert.equal(container.querySelector('[data-capability="measure_temperature"] dd').textContent, '0 °C');
+    assert.equal(container.querySelector('[data-capability="measure_battery"]'), null);
+    assert.equal(container.querySelectorAll('tbody tr').length, ps.points.length);
+    const details = container.querySelector('details');
+    details.open = true;
+    events.get('srh_device')({ ...device, revision: 1, capabilities: { onoff: true, measure_temperature: 28 } });
+    assert.equal(container.querySelector('[data-capability="onoff"] dd').textContent, messages.states.on);
+    assert.equal(details.open, true);
+    events.get('srh_device')({ ...device, revision: 2, available: false, reason: 'device.overheat',
+      capabilities: { onoff: null, measure_temperature: null } });
+    assert.equal(container.querySelector('[data-capability="onoff"] dd').textContent, '—');
+    assert.match(container.querySelector('.device-health').textContent, new RegExp(messages.device.overheat));
+  });
+}
+
 test('initial load failures remain visible when the live sensors tab is restored', async t => {
   const { document } = await settingsPage(t, { tab: 'devices', failPath: '/connections' });
   await until(() => document.getElementById('page-status').textContent !== '');
@@ -206,10 +232,10 @@ test('settings render every datapoint safely, update from push events and keep s
   assert.equal(currentRow.cells[1].textContent, '2');
   events.get('srh_device')({ ...updated, revision: 3, available: false, reason: 'device.fault', errorCode: 1 });
   assert.equal(document.querySelector('article p').textContent,
-    'TESTSRH001 · The sensor reports a device error. Error code: 1');
+    'TESTSRH001 · The device reports an error. Error code: 1');
   events.get('srh_device')({ ...updated, revision: 4, available: false, reason: 'device.fault', errorCode: 7 });
   assert.equal(document.querySelector('article p').textContent,
-    'TESTSRH001 · The sensor reports a device error. Error code: 7');
+    'TESTSRH001 · The device reports an error. Error code: 7');
   events.get('srh_device')({ ...updated, revision: 5, available: true, reason: null, errorCode: 0 });
   assert.equal(document.querySelector('article p').textContent, 'TESTSRH001 · Available');
   const select = document.getElementById('connection');
@@ -227,7 +253,7 @@ test('settings render every datapoint safely, update from push events and keep s
   assert.equal(document.getElementById('empty').hidden, false);
 });
 
-for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2']) {
+for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2']) {
   test(`${model} pairing adds a connection then navigates to real device discovery`, async t => {
     const dom = new JSDOM(fs.readFileSync(`drivers/${model}/pair/connect.html`, 'utf8'), { runScripts: 'outside-only' });
     t.after(() => dom.window.close());
@@ -391,7 +417,7 @@ test('settings discards discovery results after changing connections and support
   assert.equal(document.getElementById('ccuSerial').value, discoveredCcu.ccuSerial);
 });
 
-test('settings display all four models and contact transitions and update or remove each sensor independently', async t => {
+test('settings display all five models and contact transitions and update or remove each device independently', async t => {
   const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
   t.after(() => dom.window.close());
   const events = new Map();
@@ -404,6 +430,9 @@ test('settings display all four models and contact transitions and update or rem
       datapoints: stho.points.map(point => ({ ...point, pv: stho.values[point.topic], current: true })) },
     { id: 'contact', model: 'HmIP-SWDM-2', serial: swdm.serial, name: 'Door', available: true,
       datapoints: swdm.points.map(point => ({ ...point, pv: swdm.values[point.topic], current: true })) },
+    { id: 'plug', model: 'HmIP-PS-2', serial: ps.serial, name: 'Plug', available: true,
+      capabilities: { onoff: false, measure_temperature: 27.5 },
+      datapoints: ps.points.map(point => ({ ...point, pv: ps.values[point.topic], current: true })) },
   ];
   const homey = {
     __: translate, ready() {}, on: (name, callback) => events.set(name, callback),
@@ -413,7 +442,7 @@ test('settings display all four models and contact transitions and update or rem
   vm.runInContext(fs.readFileSync('settings/settings.js', 'utf8'), dom.getInternalVMContext());
   dom.window.onHomeyReady(homey);
   const { document } = dom.window;
-  await until(() => document.querySelectorAll('article').length === 4);
+  await until(() => document.querySelectorAll('article').length === 5);
   const contact = document.querySelector('[data-id="contact"]');
   assert.equal(contact.querySelectorAll('tbody tr').length, swdm.points.length);
   const changedContact = structuredClone(devices[3]);
@@ -453,13 +482,20 @@ test('settings display all four models and contact transitions and update or rem
   assert.equal(light.querySelectorAll('tbody .stale').length, slo.points.length);
   assert.match(light.querySelector('p').textContent, /CCU-Jack is offline/);
   events.get('srh_removed')('light');
-  assert.equal(document.querySelectorAll('article').length, 3);
+  assert.equal(document.querySelectorAll('article').length, 4);
   assert.equal(document.getElementById('empty').hidden, true);
   events.get('srh_removed')('contact');
-  assert.equal(document.querySelectorAll('article').length, 2);
+  assert.equal(document.querySelectorAll('article').length, 3);
   assert.match(climate.textContent, /-12.3/);
   events.get('srh_removed')('climate');
-  assert.equal(document.querySelectorAll('article').length, 1);
+  assert.equal(document.querySelectorAll('article').length, 2);
   events.get('srh_removed')('handle');
+  assert.equal(document.querySelectorAll('article').length, 1);
+  const plug = document.querySelector('[data-id="plug"]');
+  assert.equal(plug.querySelectorAll('tbody tr').length, ps.points.length);
+  assert.equal(plug.querySelector('[data-capability="onoff"] dd').textContent, 'Off');
+  events.get('srh_device')({ ...devices[4], revision: 1, capabilities: { onoff: true } });
+  assert.equal(plug.querySelector('[data-capability="onoff"] dd').textContent, 'On');
+  events.get('srh_removed')('plug');
   assert.equal(document.getElementById('empty').hidden, false);
 });

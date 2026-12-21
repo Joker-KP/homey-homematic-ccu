@@ -1,20 +1,22 @@
 # CCU-Jack integration
 
-All four drivers, HmIP-SRH, HmIP-SLO, HmIP-STHO-A and HmIP-SWDM-2, are implemented.
+All five drivers, HmIP-SRH, HmIP-SLO, HmIP-STHO-A, HmIP-SWDM-2 and HmIP-PS-2, are implemented.
 
 ## Data path
 
 ```text
-HmIP-SRH/SLO/STHO-A/SWDM-2 -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
+HmIP-SRH/SLO/STHO-A/SWDM-2/PS-2 -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
                                                    -> per-device update queue
                                                    -> native capabilities -> custom Flows
                                                    -> live app settings value table
 
 Pairing/reconnection -> VEAP REST -> inventory / metadata / initial snapshot
+Homey on/off action -> VEAP REST -> writable virtual STATE -> CCU relay
+CCU relay feedback -> MQTT -> native onoff -> action confirmation
 ```
 
 `lib/ccu-jack/veap.js` uses CCU-Jack 2.4+'s `~query` service to find inventory
-and datapoint metadata for all four supported models. Discovered
+and datapoint metadata for all five supported models. Discovered
 `mqttStatusTopic` values determine subscriptions; channel numbers are not assumed. Pairing stores metadata and a
 stable saved-connection ID plus sensor serial, without credentials.
 
@@ -46,7 +48,7 @@ later live transition while the device is available can trigger a custom card. S
 On reconnect, old capabilities remain last-known values until fresh initialization;
 the diagnostics page marks stale rows. No missed transitions are synthesized.
 
-`lib/ccu-jack/device.js` shares the lifecycle for all four models and serializes
+`lib/ccu-jack/device.js` shares the lifecycle for all five models and serializes
 capability writes, availability changes and Flow triggers. Custom triggers see the updated state and availability. Standard capability cards
 are controlled by Homey and have Homey's own initialization semantics.
 
@@ -61,7 +63,7 @@ status message as well.
 ## UI and configuration
 
 `lib/ccu-jack/discovery.js` provides one shared, user-initiated eQ-3 UDP scan for
-all four pairing screens and the authenticated `POST /discovery` settings API.
+all five pairing screens and the authenticated `POST /discovery` settings API.
 The five-second operation binds an ephemeral IPv4 port, broadcasts a numeric-byte
 probe to UDP 43439, validates reply headers, CCU3 types, serials and source addresses,
 and deduplicates serial/address pairs. Responses are limited to 1024 bytes and
@@ -99,7 +101,7 @@ are calculated locally. App settings show every discovered status
 datapoint, including `RSSI_PEER` for reference. Device initialization removes the former
 `measure_signal_strength.ccu` capability from existing paired sensors.
 Pairing uses `lib/ccu-jack/pair.js` with an explicit model filter and required
-measurement IDs, so drivers cannot pair each other's devices. All four have
+measurement IDs, so drivers cannot pair each other's devices. All five have
 the same connection editor view. Connection checks count all supported models.
 
 `drivers/HmIP-STHO-A/state.js` validates HmIP-STHO-A temperature (−20 to +55 °C), humidity
@@ -144,13 +146,13 @@ any transmission delay/debounce need verification on actual hardware.
 
 The browser gets one snapshot via the authenticated app API and subsequent values
 through Homey realtime events, without polling. The legacy `srh_device` and
-`srh_removed` event names serve all four models; diagnostics include the model ID
+`srh_removed` event names serve all five models; diagnostics include the model ID
 and capabilities computed by the model's validated state. Compact sensor cards
 use those capabilities rather than converting raw process values in the browser,
 so quality/status gating also applies to the summary. Values/names are rendered
 as text. Unknown readings stay unknown; raw stale values remain in the details.
 
-Settings have two accessible tabs in this order: CCU connections, Live sensors.
+Settings have two accessible tabs in this order: CCU connections, Live devices.
 Tabs only hide/show their existing panels, so drafts and realtime listeners remain
 intact and switching does not request a new snapshot. The active tab name is the
 only value stored in browser localStorage; storage failures fall back to the
@@ -166,6 +168,42 @@ HTTP Basic and MQTT authentication use the same CCU-Jack account. Optional PEM C
 certificates support local certificate trust without disabling TLS verification.
 HTTP/MQTT plaintext is possible only through explicitly entered plaintext URLs.
 Errors exposed to users/logs are bounded messages without payloads or credentials.
+
+## Plug switching
+
+`drivers/HmIP-PS-2/state.js` selects a read-only Boolean STATE for relay feedback
+and the first writable Boolean STATE for commands, sorted by discovered channel.
+The CCU-Jack `operations` bitmask uses read=1, write=2 and event=4; missing or
+unsupported metadata excludes the plug from pairing. Normal PS-2 channels are 2
+for feedback and 3 for the first virtual receiver. No other virtual channel is
+written or used as physical feedback. All channels remain in diagnostics.
+
+Native capabilities are `onoff`, RSSI, optional internal device temperature and
+the optional overheating alarm. The plug has no battery or consumption capability.
+Discovered health and overheating/overload faults gate availability separately
+from broker connectivity. Overheating maps to `alarm_heat` as well. Bad measurement
+quality clears only the affected measurement; invalid feedback blocks control.
+
+`drivers/HmIP-PS-2/device.js` registers the standard onoff capability listener.
+User/Flow commands have a separate sequential queue, allowing MQTT feedback to
+continue through the shared update queue while a write is pending. Writes use
+VEAP `PUT /~exgdata` with one `writePVs` entry containing a Boolean value; no
+timestamp or process quality is invented. A single null `writeErrors` entry is
+required for acknowledgement. Permission failures and device/server rejections
+produce bounded localized errors without forwarding response details.
+
+Each action requires both HTTP acknowledgement and matching valid relay feedback.
+The 10-second confirmation deadline starts with the request; HTTP has its own
+10-second operation bound. Same-state requests can use an already matching relay
+value. Commands never set the relay capability optimistically. Other virtual
+channel reports cannot confirm a mismatched physical state. CCU links/programs
+may prevent the requested relay state; the action then fails confirmation.
+
+Connection generations and offline epochs invalidate queued commands even when
+the connection recovers before an outstanding HTTP response completes. Pending
+confirmations and their timers are cleared on failures, outages, connection edits,
+deletion and shutdown. An already transmitted command cannot be recalled. No
+automatic retries, delayed outage delivery, polling or synthetic switching occurs.
 
 ## Flow contracts
 
@@ -195,6 +233,10 @@ for the transition value; standard capability cards remain controlled by Homey.
 
 ## Sources and next models
 
+- [HmIP-PS-2 manufacturer specifications](https://homematic-ip.com/en/product/pluggable-switch)
+- [PS-2 feedback and command channel discussion](https://homematic-forum.de/forum/viewtopic.php?t=84685)
+- [PS-2 device temperature and overheat datapoints](https://homematic-forum.de/forum/viewtopic.php?f=35&t=80884)
+- [Homey capabilities and standard control listeners](https://apps.developer.homey.app/the-basics/devices/capabilities)
 - [HmIP-SWDM-2 manufacturer specifications](https://homematic-ip.com/en/product/windowdoor-contact-magnet)
 - [CCU-Jack datatype mapping](https://github.com/mdzio/ccu-jack/wiki/CCU-Datentypen)
 - [HmIP-STHO-A manufacturer specifications](https://homematic-ip.com/en/product/temperature-and-humidity-sensor-outdoor-anthracite)

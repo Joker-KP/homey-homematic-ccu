@@ -10,6 +10,7 @@ const { points, serial, values, topic } = require('./fixtures/srh');
 const slo = require('./fixtures/slo');
 const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
+const ps = require('./fixtures/ps');
 
 class MockDevice {
   constructor(homey, driver, data, store) {
@@ -28,6 +29,10 @@ class MockDevice {
   hasCapability(key) { return this.capabilities.has(key); }
   async addCapability(key) { this.capabilities.set(key, null); }
   async removeCapability(key) { this.capabilities.delete(key); }
+  registerCapabilityListener(key, listener) {
+    this.capabilityListeners ??= new Map();
+    this.capabilityListeners.set(key, listener);
+  }
   async setCapabilityValue(key, value) {
     await new Promise(resolve => setTimeout(resolve, 1));
     this.capabilities.set(key, value);
@@ -44,7 +49,7 @@ class MockDriver {
 }
 
 const originalLoad = Module._load;
-let App, Driver, Device, SloDriver, SloDevice, SthoDriver, SthoDevice, SwdmDriver, SwdmDevice;
+let App, Driver, Device, SloDriver, SloDevice, SthoDriver, SthoDevice, SwdmDriver, SwdmDevice, PsDriver, PsDevice;
 try {
   Module._load = function (id, ...args) {
     if (id === 'homey') return { App: class { log() {} error() {} }, Driver: MockDriver, Device: MockDevice };
@@ -59,6 +64,8 @@ try {
   SthoDevice = require('../drivers/HmIP-STHO-A/device');
   SwdmDriver = require('../drivers/HmIP-SWDM-2/driver');
   SwdmDevice = require('../drivers/HmIP-SWDM-2/device');
+  PsDriver = require('../drivers/HmIP-PS-2/driver');
+  PsDevice = require('../drivers/HmIP-PS-2/device');
 } finally { Module._load = originalLoad; }
 
 async function setup(t, DriverClass = Driver, fixtureOptions) {
@@ -235,8 +242,8 @@ test('existing devices remove the CCU signal capability and do not restore it af
 });
 
 for (const [language, prefix] of [
-  ['pl', 'Czujnik zgłasza błąd. Kod błędu: '],
-  ['en', 'The sensor reports a device error. Error code: '],
+  ['pl', 'Urządzenie zgłasza błąd. Kod błędu: '],
+  ['en', 'The device reports an error. Error code: '],
 ]) {
   test(`device fault messages show the current validated error code in ${language}`, async t => {
     const env = await setup(t);
@@ -705,7 +712,7 @@ test('STHO connection edits preserve identity, count all supported models and cl
   const device = await addStho(env);
   const data = { ...device.getData() };
   const saved = await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
-  assert.equal(saved.found, 4);
+  assert.equal(saved.found, 5);
   await until(() => device.getAvailable());
   await device.updates;
   assert.deepEqual(device.getData(), data);
@@ -775,6 +782,252 @@ test('SWDM pairing filters models, requires STATE, skips existing pairings and s
   await otherHandlers.get('select_connection')('fixture-ccu');
   assert.deepEqual(await otherHandlers.get('list_devices')(), []);
 });
+
+async function addPs(env) {
+  const device = new PsDevice(env.homey, env.driver,
+    { id: `fixture-ccu:${ps.serial}`, serial: ps.serial, connectionId: 'fixture-ccu' }, { points: ps.points });
+  env.driver.devices = [device];
+  await device.onInit();
+  await until(() => device.getAvailable());
+  await device.updates;
+  return device;
+}
+
+function switchWrites(env) {
+  return env.requests.filter(request => request.body?.writePVs?.length);
+}
+
+test('PS-2 pairing selects only unpaired plugs with separate feedback and writable STATE metadata', async t => {
+  const env = await setup(t, PsDriver);
+  const handlers = new Map();
+  await env.driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
+  await handlers.get('select_connection')('fixture-ccu');
+  const result = await handlers.get('list_devices')();
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'Test plug');
+  assert.deepEqual(result[0].store.points, ps.points);
+  assert.deepEqual(result[0].data,
+    { id: `fixture-ccu:${ps.serial}`, connectionId: 'fixture-ccu', serial: ps.serial });
+  assert.equal(/password|username|mqttUrl|restUrl/.test(JSON.stringify(result)), false);
+  env.driver.devices = [{ getData: () => result[0].data }];
+  assert.deepEqual(await handlers.get('list_devices')(), []);
+  const incomplete = await setup(t, PsDriver, { handler: (req, res) => {
+    const mask = new URL(req.url, 'http://fixture').searchParams.get('~path');
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(mask === '/device/*'
+      ? [{ '~path': `/device/${ps.serial}`, type: 'HmIP-PS-2' }]
+      : ps.metadata.filter(point => !(point.operations & 2))));
+  } });
+  const missing = new Map();
+  await incomplete.driver.onPair({ setHandler: (name, handler) => missing.set(name, handler) });
+  await missing.get('select_connection')('fixture-ccu');
+  assert.deepEqual(await missing.get('list_devices')(), []);
+});
+
+test('PS-2 Homey on/off actions write the first virtual channel and wait for actual relay feedback', async t => {
+  const env = await setup(t, PsDriver);
+  const device = await addPs(env);
+  assert.equal(device.getCapabilityValue('onoff'), false);
+  assert.equal(device.getCapabilityValue('measure_temperature'), 27.5);
+  assert.equal(device.getCapabilityValue('alarm_heat'), false);
+  assert.equal(device.hasCapability('measure_battery'), false);
+  assert.deepEqual(switchWrites(env), []);
+  assert.deepEqual(env.triggers, []);
+  let completed = false;
+  const action = device.capabilityListeners.get('onoff');
+  const on = action(true).then(() => { completed = true; });
+  await until(() => switchWrites(env).length === 1);
+  assert.deepEqual(switchWrites(env)[0].body,
+    { readPaths: [], writePVs: [{ path: `/device/${ps.serial}/3/STATE`, pv: { v: true } }] });
+  await env.publish(ps.topic('STATE', '3'), { v: true, ts: 2000, s: 0 });
+  await until(() => device.state.values.get(ps.topic('STATE', '3'))?.ts === 2000);
+  await device.updates;
+  assert.equal(device.getCapabilityValue('onoff'), false);
+  assert.equal(completed, false);
+  await env.publish(ps.topic('STATE', '2'), { v: true, ts: 2000, s: 0 });
+  await on;
+  assert.equal(device.getCapabilityValue('onoff'), true);
+  const off = action(false);
+  const onAgain = action(true);
+  await until(() => switchWrites(env).length === 2);
+  assert.equal(switchWrites(env)[1].body.writePVs[0].pv.v, false);
+  await env.publish(ps.topic('STATE', '2'), { v: false, ts: 2000, s: 0 });
+  await off;
+  await until(() => switchWrites(env).length === 3);
+  await env.publish(ps.topic('STATE', '2'), { v: true, ts: 2000, s: 0 });
+  await onAgain;
+  assert.deepEqual(switchWrites(env).map(request => request.body.writePVs[0].pv.v), [true, false, true]);
+  const count = switchWrites(env).length;
+  await env.publish(ps.topic('STATE', '2'), { v: false, ts: 2001, s: 0 });
+  await until(() => device.getCapabilityValue('onoff') === false);
+  assert.equal(switchWrites(env).length, count);
+  assert.equal(device.describe().datapoints.length, ps.points.length);
+});
+
+test('PS-2 rejects invalid, failed and unconfirmed commands without changing confirmed relay state', async t => {
+  const env = await setup(t, PsDriver);
+  const device = await addPs(env);
+  device.commandTimeout = 30;
+  const action = device.capabilityListeners.get('onoff');
+  await assert.rejects(action('false'), /errors.switch_value/);
+  assert.equal(switchWrites(env).length, 0);
+  const connection = env.app.getConnection('fixture-ccu');
+  const write = connection.veap.writeBoolean.bind(connection.veap);
+  connection.veap.writeBoolean = async () => { throw new Error('errors.auth'); };
+  await assert.rejects(action(true), /errors.auth/);
+  assert.equal(device.pendingCommand, null);
+  connection.veap.writeBoolean = write;
+  await assert.rejects(action(true), /errors.switch_unconfirmed/);
+  assert.equal(device.getCapabilityValue('onoff'), false);
+  assert.equal(device.getAvailable(), true);
+  assert.equal(device.pendingCommand, null);
+  await action(false);
+  assert.equal(switchWrites(env).length, 2);
+});
+
+test('PS-2 cannot confirm an old Homey value while newer opposite relay feedback is being applied', async t => {
+  const env = await setup(t, PsDriver);
+  const device = await addPs(env);
+  device.commandTimeout = 50;
+  let releaseHttp, releaseCapability;
+  const httpGate = new Promise(resolve => { releaseHttp = resolve; });
+  const capabilityGate = new Promise(resolve => { releaseCapability = resolve; });
+  t.after(releaseHttp);
+  t.after(releaseCapability);
+  env.app.getConnection('fixture-ccu').veap.writeBoolean = async () => httpGate;
+  let writing = false;
+  const write = device.setCapabilityValue.bind(device);
+  device.setCapabilityValue = async (capability, value) => {
+    if (capability === 'onoff' && value === true) { writing = true; await capabilityGate; }
+    await write(capability, value);
+  };
+  const pending = assert.rejects(device.capabilityListeners.get('onoff')(false), /errors.switch_unconfirmed/);
+  await until(() => device.pendingCommand);
+  await env.publish(ps.topic('STATE', '2'), { v: true, ts: 2000, s: 0 });
+  await until(() => writing);
+  assert.equal(device.getCapabilityValue('onoff'), false);
+  releaseHttp();
+  await pending;
+  releaseCapability();
+  await device.updates;
+  assert.equal(device.getCapabilityValue('onoff'), true);
+});
+
+test('PS-2 keeps commands ordered when confirmation times out before a delayed HTTP response', async t => {
+  const env = await setup(t, PsDriver);
+  const device = await addPs(env);
+  device.commandTimeout = 30;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  t.after(release);
+  let sent = 0;
+  env.app.getConnection('fixture-ccu').veap.writeBoolean = async () => {
+    sent++;
+    if (sent === 1) await gate;
+  };
+  const action = device.capabilityListeners.get('onoff');
+  const results = Promise.allSettled([action(true), action(false)]);
+  await until(() => sent === 1);
+  await until(() => device.pendingCommand === null);
+  assert.equal(sent, 1);
+  release();
+  const settled = await results;
+  assert.equal(settled[0].status, 'rejected');
+  assert.match(settled[0].reason.message, /errors.switch_unconfirmed/);
+  assert.equal(settled[1].status, 'fulfilled');
+  assert.equal(sent, 2);
+});
+
+test('PS-2 overheat, unreachable, invalid state and broker outage block commands until valid recovery', async t => {
+  const env = await setup(t, PsDriver);
+  const device = await addPs(env);
+  const action = device.capabilityListeners.get('onoff');
+  for (const [id, pv, reason] of [
+    ['ERROR_OVERHEAT', { v: true, ts: 2000, s: 0 }, 'device.overheat'],
+    ['UNREACH', { v: true, ts: 2000, s: 0 }, 'device.unreachable'],
+    ['STATE', { v: 'false', ts: 2000, s: 0 }, 'device.state_missing'],
+  ]) {
+    const topic = ps.topic(id, id === 'STATE' ? '2' : undefined);
+    await env.publish(topic, pv);
+    await until(() => device.describe().reason === reason && !device.getAvailable());
+    await assert.rejects(action(true), /errors.switch_unavailable/);
+    await env.publish(topic, { v: false, ts: 2001, s: 0 });
+    await until(() => device.getAvailable() && device.state.availability() === null);
+    await device.updates;
+  }
+  assert.equal(switchWrites(env).length, 0);
+  const pending = assert.rejects(action(true), /errors.switch_unavailable/);
+  await until(() => switchWrites(env).length === 1);
+  for (const client of Object.values(env.broker.clients)) client.close();
+  await pending;
+  assert.equal(device.pendingCommand, null);
+  await assert.rejects(action(false), /errors.switch_unavailable/);
+});
+
+test('PS-2 rejects control while reconnect initialization is queued behind a slow capability update', async t => {
+  const env = await setup(t, PsDriver);
+  const device = await addPs(env);
+  const connection = env.app.getConnection('fixture-ccu');
+  connection.delay = 10;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  t.after(release);
+  let writing = false;
+  const write = device.setCapabilityValue.bind(device);
+  device.setCapabilityValue = async (capability, value) => {
+    if (capability === 'measure_temperature' && value === 30) { writing = true; await gate; }
+    await write(capability, value);
+  };
+  await env.publish(ps.topic('ACTUAL_TEMPERATURE'), { v: 30, ts: 2000, s: 0 });
+  await until(() => writing);
+  const epoch = connection.epoch;
+  for (const client of Object.values(env.broker.clients)) client.close();
+  await until(() => connection.epoch > epoch && connection.connected);
+  assert.equal(device.getAvailable(), true);
+  await assert.rejects(device.capabilityListeners.get('onoff')(true), /errors.switch_unavailable/);
+  assert.equal(switchWrites(env).length, 0);
+  release();
+  await until(() => device.connectionEpoch === connection.epoch && device.getAvailable());
+  await device.updates;
+  await device.capabilityListeners.get('onoff')(false);
+  assert.equal(switchWrites(env).length, 1);
+});
+
+for (const mode of ['outage', 'connection edit', 'deletion', 'shutdown']) {
+  test(`PS-2 ${mode} cancels pending and queued commands without replaying them after recovery`, async t => {
+    const env = await setup(t, PsDriver);
+    const device = await addPs(env);
+    const connection = env.app.getConnection('fixture-ccu');
+    connection.delay = 10;
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    t.after(release);
+    let sent = 0;
+    connection.veap.writeBoolean = async () => { sent++; await gate; };
+    const action = device.capabilityListeners.get('onoff');
+    const results = Promise.allSettled([action(false), action(true)]);
+    await until(() => sent === 1);
+    // Resolve matching feedback while the HTTP acknowledgement is still blocked.
+    await env.publish(ps.topic('STATE', '2'), { v: false, ts: 2000, s: 0 });
+    await until(() => device.pendingCommand === null);
+    if (mode === 'outage') {
+      const epoch = connection.epoch;
+      for (const client of Object.values(env.broker.clients)) client.close();
+      await until(() => connection.epoch > epoch && device.getAvailable());
+    } else if (mode === 'connection edit') {
+      await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
+      await until(() => device.getAvailable());
+    } else if (mode === 'deletion') await device.onDeleted();
+    else await env.app.onUninit();
+    release();
+    const settled = await results;
+    assert.equal(settled.every(result => result.status === 'rejected'
+      && /errors.switch_unavailable/.test(result.reason.message)), true);
+    assert.equal(sent, 1);
+    assert.equal(switchWrites(env).length, 0);
+    assert.equal(device.pendingCommand, null);
+  });
+}
 
 async function addSwdm(env, metadata = swdm.points) {
   const device = new SwdmDevice(env.homey, env.driver,
@@ -944,11 +1197,14 @@ test('SWDM clears invalid state and optional values, distinguishes faults and do
 
 test('SWDM shares one client with all models and reconnects after an outage without replaying missed contact edges', async t => {
   const env = await setup(t, SwdmDriver);
-  for (const [topic, pv] of Object.entries({ ...values, ...slo.values, ...stho.values, ...swdm.values })) await env.publish(topic, pv);
+  for (const [topic, pv] of Object.entries({ ...values, ...slo.values, ...stho.values, ...swdm.values, ...ps.values })) {
+    await env.publish(topic, pv);
+  }
   const contact = await addSwdm(env);
   const others = [];
   for (const [DriverClass, DeviceClass, fixture] of [
     [Driver, Device, { serial, points }], [SloDriver, SloDevice, slo], [SthoDriver, SthoDevice, stho],
+    [PsDriver, PsDevice, ps],
   ]) {
     const driver = new DriverClass();
     driver.homey = env.homey;
@@ -961,7 +1217,7 @@ test('SWDM shares one client with all models and reconnects after an outage with
   }
   await until(() => others.every(device => device.getAvailable()));
   const connection = env.app.connections.get('fixture-ccu');
-  assert.equal(connection.watchers.size, 4);
+  assert.equal(connection.watchers.size, 5);
   assert.equal(Object.keys(env.broker.clients).length, 1);
   connection.retryMin = connection.delay = 30;
   connection.retryMax = 60;
@@ -979,7 +1235,7 @@ test('SWDM shares one client with all models and reconnects after an outage with
   assert.deepEqual(env.triggers.map(trigger => trigger.args[1].state), [false, true]);
   await contact.onDeleted();
   assert.equal(connection.closed, false);
-  assert.equal(connection.watchers.size, 3);
+  assert.equal(connection.watchers.size, 4);
   assert.ok(env.events.some(event => event.name === 'srh_removed' && event.data === contact.getData().id));
   await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 30, ts: 5000, s: 0 });
   await until(() => env.triggers.length === 3);
@@ -993,7 +1249,7 @@ test('SWDM connection edits, rename and shutdown preserve identity, publish diag
   const device = await addSwdm(env);
   const data = { ...device.getData() };
   const saved = await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
-  assert.equal(saved.found, 4);
+  assert.equal(saved.found, 5);
   await until(() => device.getAvailable());
   await device.updates;
   assert.deepEqual(device.getData(), data);

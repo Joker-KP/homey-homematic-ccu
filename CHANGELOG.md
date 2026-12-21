@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Implement HmIP-PS-2 pairing, relay feedback, on/off control through Homey's
+  standard actions, device temperature, overheating alarm, RSSI and diagnostics.
+- Select feedback and writable virtual STATE channels from CCU-Jack metadata;
+  validate VEAP write results and await matching relay feedback. Cancel interrupted
+  and queued commands on outages, reconnection, deletion and shutdown.
+- Bundle MIT-licensed HMIP-PS graphics with source and author notices. Extend
+  English/Polish device settings and protocol, state, lifecycle and UI fixtures.
+
 - Remove the unsupported tamper alarm from new and already paired HmIP-SWDM-2
   devices; this model does not publish `SABOTAGE`.
 

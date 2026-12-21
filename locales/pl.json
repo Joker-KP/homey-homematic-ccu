@@ -7,19 +7,23 @@
     "connecting": "Łączenie z CCU-Jack…",
     "bridge_offline": "CCU-Jack jest niedostępny lub trwa synchronizacja.",
     "unreachable": "Zbyt daleko od bazy lub bez zasilania",
-    "fault": "Czujnik zgłasza błąd. Kod błędu: __code__",
-    "state_missing": "Oczekiwanie na poprawne dane o stanie i dostępności czujnika.",
-    "update_failed": "Homey nie zastosował danych czujnika. Oczekiwanie na kolejne zgłoszenie."
+    "fault": "Urządzenie zgłasza błąd. Kod błędu: __code__",
+    "state_missing": "Oczekiwanie na poprawne dane o stanie i dostępności urządzenia.",
+    "update_failed": "Homey nie zastosował danych urządzenia. Oczekiwanie na kolejne zgłoszenie.",
+    "overheat": "Urządzenie zgłasza przegrzanie.",
+    "overload": "Urządzenie zgłasza przeciążenie."
   },
   "states": {
     "0": "Zamknięte",
     "1": "Uchylone",
-    "2": "Otwarte"
+    "2": "Otwarte",
+    "on": "Włączone",
+    "off": "Wyłączone"
   },
   "errors": {
     "config": "Podaj poprawne adresy REST i MQTT bez danych logowania w adresie. Użyj osobnych pól nazwy użytkownika i hasła.",
     "certificate": "Podaj poprawny certyfikat CA w formacie PEM.",
-    "http": "Nie można odczytać CCU-Jack. Sprawdź adres REST, zaporę i certyfikat TLS.",
+    "http": "Brak dostępu do CCU-Jack. Sprawdź adres REST, zaporę i certyfikat TLS.",
     "http_timeout": "CCU-Jack nie odpowiedział na czas.",
     "response": "CCU-Jack zwrócił nieoczekiwaną odpowiedź. Wymagany jest CCU-Jack 2.4 lub nowszy.",
     "auth": "CCU-Jack odrzucił dane logowania lub uprawnienia dostępu.",
@@ -27,7 +31,7 @@
     "subscribe": "CCU-Jack nie zezwolił na wymagane subskrypcje MQTT.",
     "no_state": "Nie wykryto punktu STATE klamki. Usuń urządzenie i sparuj je ponownie.",
     "connection_missing": "Najpierw skonfiguruj połączenie z CCU-Jack.",
-    "duplicate": "Ten czujnik jest już połączony.",
+    "duplicate": "To urządzenie jest już połączone.",
     "in_use": "Przed usunięciem połączenia usuń korzystające z niego sparowane urządzenia.",
     "request": "Nie można wykonać żądania.",
     "no_illumination": "Nie wykryto czterech punktów natężenia oświetlenia. Usuń urządzenie i sparuj je ponownie.",
@@ -35,11 +39,16 @@
     "no_contact": "Nie wykryto obsługiwanego punktu STATE kontaktronu. Usuń urządzenie i sparuj je ponownie.",
     "discovery": "Nie można wyszukać central CCU. Sprawdź dostęp do sieci lokalnej lub wpisz dane połączenia ręcznie.",
     "discovery_ambiguous": "Więcej niż jeden adres zgłosił ten sam numer seryjny CCU. Sprawdź sieć i wpisz dane połączenia ręcznie.",
-    "ccu_mismatch": "To połączenie należy do CCU o innym numerze seryjnym. Dla innej centrali dodaj osobne połączenie."
+    "ccu_mismatch": "To połączenie należy do CCU o innym numerze seryjnym. Dla innej centrali dodaj osobne połączenie.",
+    "no_switch": "Nie wykryto obsługiwanych punktów STATE stanu przekaźnika i sterowania przełącznikiem. Usuń urządzenie i sparuj je ponownie.",
+    "switch_value": "Stan przełącznika musi oznaczać włączenie lub wyłączenie.",
+    "switch_failed": "CCU-Jack odrzucił polecenie przełączenia.",
+    "switch_unavailable": "Gniazdko jest offline, niedostępne lub ponownie się łączy. Spróbuj ponownie, gdy będzie dostępne.",
+    "switch_unconfirmed": "Przekaźnik nie potwierdził żądanego stanu w wymaganym czasie. Sprawdź gniazdko oraz powiązania kanałów lub programy CCU."
   },
   "setup": {
     "title": "Połączenia CCU-Jack",
-    "description": "Połącz się z CCU-Jack zainstalowanym na CCU3. Konto CCU-Jack musi pozwalać na odczyt punktów urządzeń i subskrypcję ich tematów stanu MQTT.",
+    "description": "Połącz się z CCU-Jack zainstalowanym na CCU3. Konto CCU-Jack musi pozwalać na odczyt punktów urządzeń i subskrypcję ich tematów stanu MQTT. Sterowanie gniazdkami wymaga również uprawnień zapisu ich punktu STATE.",
     "connection": "Połączenie",
     "new_connection": "Dodaj połączenie…",
     "name": "Nazwa połączenia",
@@ -53,11 +62,11 @@
     "ca_hint": "Jeśli używasz certyfikatu CCU-Jack, wklej zawartość cacert.pem i podaj nazwę hosta lub adres IP objęty certyfikatem serwera. Weryfikacja certyfikatu pozostaje włączona.",
     "transport_hint": "Domyślne porty: HTTPS 2122 i MQTT przez TLS 8883. Można jawnie wybrać HTTP 2121 i MQTT 1883. Użyj tego samego konta CCU-Jack dla obu usług.",
     "testing": "Sprawdzanie dostępu REST i MQTT…",
-    "discover": "Wyszukaj czujniki",
+    "discover": "Wyszukaj urządzenia",
     "save": "Sprawdź i zapisz",
     "delete": "Usuń połączenie",
     "confirm_delete": "Usunąć to połączenie CCU-Jack?",
-    "saved": "Połączenie zapisane. Znaleziono __count__ obsługiwanych czujników. Dodaj je przez ekran dodawania urządzeń Homey.",
+    "saved": "Połączenie zapisane. Znaleziono __count__ obsługiwanych urządzeń. Dodaj je przez ekran dodawania urządzeń Homey.",
     "find_ccus": "Znajdź centrale CCU",
     "rediscover_ccu": "Znajdź ponownie CCU",
     "discovery_hint": "Znajdź centrale CCU3 w tej samej sieci lokalnej. Adresy URL można też wpisać ręcznie. Dla starszego połączenia bez zapisanego numeru seryjnego wybierz właściwą centralę jeden raz.",
@@ -70,9 +79,9 @@
     "ccu_selected": "Dane połączenia zostały uzupełnione. Sprawdź adresy URL, dane logowania i certyfikat CA, a następnie sprawdź i zapisz połączenie. Dostęp do CCU-Jack nie został jeszcze sprawdzony; nazwa hosta lub adres IP muszą być objęte certyfikatem serwera."
   },
   "settings": {
-    "subtitle": "Połączenia CCU i wartości czujników na żywo",
-    "devices": "Czujniki",
-    "empty": "Nie ma jeszcze sparowanych czujników. Skonfiguruj połączenie z CCU, a następnie dodaj czujnik HomeMatic w Homey.",
+    "subtitle": "Połączenia CCU i wartości urządzeń na żywo",
+    "devices": "Urządzenia",
+    "empty": "Brak sparowanych urządzeń. Skonfiguruj połączenie z CCU, a następnie dodaj urządzenie HomeMatic w Homey.",
     "online": "Dostępny",
     "datapoint": "Kanał / wartość",
     "value": "Wartość",
@@ -83,7 +92,7 @@
     "invalid": "Niepoprawne dane",
     "good": "Poprawny",
     "connections_tab": "Połączenia CCU",
-    "devices_tab": "Czujniki na żywo",
+    "devices_tab": "Urządzenia na żywo",
     "navigation": "Sekcje ustawień",
     "connections_description": "Skonfiguruj połączenia z centralami CCU przez CCU-Jack.",
     "controller_group": "Centrala",
@@ -91,7 +100,7 @@
     "credentials_group": "Logowanie i certyfikat",
     "ca_short_hint": "Certyfikat CA używany do weryfikacji serwera CCU-Jack.",
     "connection_help": "Pomoc dotycząca połączenia",
-    "devices_description": "Aktualne odczyty czujników. Rozwiń wybrany czujnik, aby zobaczyć wszystkie jego punkty danych.",
+    "devices_description": "Aktualne odczyty urządzeń. Rozwiń wybrane urządzenie, aby zobaczyć wszystkie jego punkty danych.",
     "go_connections": "Przejdź do połączeń CCU",
     "all_datapoints": "Wszystkie punkty danych (__count__)",
     "unknown_value": "Brak aktualnej wartości",
@@ -103,6 +112,8 @@
     "illumination_average": "Średnie natężenie oświetlenia",
     "illumination_lowest": "Najniższe natężenie oświetlenia",
     "illumination_highest": "Najwyższe natężenie oświetlenia",
-    "battery_estimate": "Bateria (szacunkowo)"
+    "battery_estimate": "Bateria (szacunkowo)",
+    "switch_state": "Stan przełącznika",
+    "device_temperature": "Temperatura urządzenia"
   }
 }

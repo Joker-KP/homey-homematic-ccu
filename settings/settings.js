@@ -29,6 +29,7 @@ function onHomeyReady(Homey) {
     ],
     'HmIP-STHO-A': [['measure_temperature', 'temperature', '°C'], ['measure_humidity', 'humidity', '%']],
     'HmIP-SWDM-2': [['alarm_contact', 'contact', 'contact']],
+    'HmIP-PS-2': [['onoff', 'switch_state', 'switch'], ['measure_temperature', 'device_temperature', '°C']],
   };
 
   function activateTab(panel, remember = false) {
@@ -185,12 +186,14 @@ function onHomeyReady(Homey) {
     const overview = container.querySelector('.device-summary');
     overview.replaceChildren();
     const readings = metrics[device.model] || [];
-    for (const [capability, label, unit] of [...readings, ['measure_battery', 'battery_estimate', '%']]) {
+    const battery = device.model === 'HmIP-PS-2' ? [] : [['measure_battery', 'battery_estimate', '%']];
+    for (const [capability, label, unit] of [...readings, ...battery]) {
       const value = device.capabilities?.[capability];
       let text = null;
       if (unit === 'handle' && ['0', '1', '2'].includes(value)) text = Homey.__(`states.${value}`);
       else if (unit === 'contact' && typeof value === 'boolean') text = Homey.__(`states.${value ? '2' : '0'}`);
-      else if (!['handle', 'contact'].includes(unit) && typeof value === 'number'
+      else if (unit === 'switch' && typeof value === 'boolean') text = Homey.__(`states.${value ? 'on' : 'off'}`);
+      else if (!['handle', 'contact', 'switch'].includes(unit) && typeof value === 'number'
         && Number.isFinite(value)) text = `${value.toLocaleString()} ${unit}`;
       const item = document.createElement('div');
       item.dataset.capability = capability;

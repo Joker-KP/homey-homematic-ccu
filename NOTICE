@@ -40,6 +40,26 @@ dependencies carry their own licenses in their distributed packages.
 
 Preferred source for additional device icons:
 https://github.com/LRuesink-WebArray/homey-matic/tree/master/drivers
-No additional assets were imported as part of this cleanup. Before reusing
-an asset, verify its license and author notices and record its exact source
-file URL and commit here.
+Before reusing an asset, verify its license and author notices and record its
+exact source file URL and commit here.
+
+HmIP-PS-2 graphics reused unchanged from the HMIP-PS driver:
+Repository: LRuesink-WebArray/homey-matic (based on twendt/homey-matic)
+Commit: e7a16bb12dca80bad04e0527870f5a64ed03ef28
+Source files:
+- https://github.com/LRuesink-WebArray/homey-matic/blob/e7a16bb12dca80bad04e0527870f5a64ed03ef28/drivers/HMIP-PS/assets/icon.svg
+- https://github.com/LRuesink-WebArray/homey-matic/blob/e7a16bb12dca80bad04e0527870f5a64ed03ef28/drivers/HMIP-PS/assets/images/small.png
+- https://github.com/LRuesink-WebArray/homey-matic/blob/e7a16bb12dca80bad04e0527870f5a64ed03ef28/drivers/HMIP-PS/assets/images/large.png
+License source: https://github.com/LRuesink-WebArray/homey-matic/blob/e7a16bb12dca80bad04e0527870f5a64ed03ef28/LICENSE
+The repository LICENSE grants the following MIT license; the SVG contains
+no additional author or license notice. Original asset bytes are preserved.
+
+MIT License
+
+Copyright (c) 2018 Timo Wendt
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

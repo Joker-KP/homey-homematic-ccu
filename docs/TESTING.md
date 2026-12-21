@@ -45,14 +45,20 @@ behind a blocked capability write, a blocked/rejected Flow trigger, a delayed RE
 snapshot, retained values, outages, connection edits and deletion during queued
 updates. Capability writes and custom Flow tags must preserve every opening and
 closing edge in order. Transport tests distinguish first-seen DUP packets from
-replays and check packet-ID reuse and reconnect resets. All four models share one
+replays and check packet-ID reuse and reconnect resets. All five models share one
 client in integration tests.
-DOM tests cover pairing for all four models and independent realtime
+PS-2 tests distinguish relay feedback from all virtual channels, require writable
+Boolean metadata and verify native state, optional temperature/overheat readings,
+invalid quality and health gating. Real HTTP/MQTT tests verify true/false commands,
+write acknowledgements and permission failures, feedback confirmation, sequential
+actions, unchanged relay state on failure, and cancellation without replay after
+outages, connection edits, deletion and shutdown, including a delayed HTTP response.
+DOM tests cover pairing for all five models and independent realtime
 updates/removal in a mixed-model settings view.
 They also check connections-first tab order, keyboard navigation, restoring the
 last tab, the empty-state shortcut, preserving unsaved credentials across tabs,
 push updates in hidden panels, and retaining expanded datapoints and focus during
-updates. Summary tests cover all four models, validated rather than raw readings,
+updates. Summary tests cover all five models, validated rather than raw readings,
 zero/false/negative values, unknown values and stale diagnostics in English/Polish.
 Model integration fixtures check that diagnostics carry validated capabilities.
 
@@ -81,7 +87,7 @@ been performed in this workspace.
    the app during a scan releases its socket. No real-network discovery or address
    recovery has been hardware-verified in this workspace.
 2. Check authentication and certificate trust, then discover and pair at least
-   two HmIP-SRH sensors, one HmIP-SLO, one HmIP-STHO-A and one HmIP-SWDM-2.
+   two HmIP-SRH sensors, one HmIP-SLO, one HmIP-STHO-A, one HmIP-SWDM-2 and one HmIP-PS-2.
    Confirm each driver excludes other model types, incomplete metadata and existing pairings.
 3. Compare native values and every datapoint row with the CCU-Jack navigator.
    Confirm the actual channel mapping, handle enum, all four illuminance values,
@@ -103,13 +109,22 @@ been performed in this workspace.
    Verify both true and false events, same-timestamp edges and repeated reports.
    Inspect sensor/CCU transmission delay/debounce settings if physical edges do not
    reach the broker. The app cannot recover transitions missing upstream.
-6. Confirm low battery, tamper, device reachability and explicit error reporting
+6. On PS-2, verify relay feedback (normally channel 2) and writable virtual STATE
+   (normally channel 3) against the navigator. Use the tile, Turn on, Turn off and
+   Toggle actions and compare physical relay state, MQTT reports and action results.
+   Test the local button and external CCU actions. Confirm virtual-channel reports
+   cannot replace relay feedback, and check any CCU channel links/programs that
+   keep the physical relay on. Verify read-only credentials fail commands clearly.
+   Interrupt the connection during an action and confirm it is not replayed after
+   recovery. Use an unloaded plug or a harmless lamp for explicit hardware tests.
+   Compare optional internal temperature and overheat reports without inducing a fault.
+7. Confirm low battery, SRH tamper, device reachability and explicit error reporting
    using safe device/CCU facilities. Verify availability recovery.
-7. Restart the app and interrupt/restore CCU-Jack. Confirm unavailable reasons,
+8. Restart the app and interrupt/restore CCU-Jack. Confirm unavailable reasons,
    subscription recovery and no custom sensor-change triggers for restored state.
-8. Change connection settings, restart Homey, rename/delete devices and check that
+9. Change connection settings, restart Homey, rename/delete devices and check that
    clients/listeners are released. Delete a connection after removing its devices.
-9. Check the app settings value view on Homey mobile/web for live updates and safe
+10. Check the app settings value view on Homey mobile/web for live updates and safe
    rendering of device names/values. Compare English and Polish labels, both tabs,
    form groups, keyboard navigation and expanded datapoints. Verify that changing
    tabs during editing or live updates preserves the form and expanded sensors.

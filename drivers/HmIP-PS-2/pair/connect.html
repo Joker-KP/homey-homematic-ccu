@@ -1,0 +1,32 @@
+<header class="homey-header">
+  <h1 class="homey-title" data-i18n="setup.title"></h1>
+  <p class="homey-subtitle" data-i18n="setup.description"></p>
+</header>
+<form id="connection-form">
+  <div class="homey-form-group">
+    <label class="homey-form-label" for="connection" data-i18n="setup.connection"></label>
+    <select class="homey-form-select" id="connection"></select>
+  </div>
+  <fieldset id="new-connection" class="homey-form-fieldset">
+    <div class="homey-form-group">
+      <button id="find-ccus" class="homey-button-secondary" type="button" data-i18n="setup.find_ccus"></button>
+      <p class="homey-form-hint" data-i18n="setup.discovery_hint"></p>
+      <div id="ccu-results" hidden>
+        <label class="homey-form-label" for="discovered-ccu" data-i18n="setup.discovered_ccus"></label>
+        <select class="homey-form-select" id="discovered-ccu"></select>
+        <button id="use-ccu" class="homey-button-secondary" type="button" data-i18n="setup.use_ccu"></button>
+      </div>
+    </div>
+    <div class="homey-form-group"><label class="homey-form-label" for="ccuSerial" data-i18n="setup.ccu_serial"></label><input class="homey-form-input" id="ccuSerial" readonly></div>
+    <div class="homey-form-group"><label class="homey-form-label" for="name" data-i18n="setup.name"></label><input class="homey-form-input" id="name" maxlength="100"></div>
+    <div class="homey-form-group"><label class="homey-form-label" for="restUrl" data-i18n="setup.rest_url"></label><input class="homey-form-input" id="restUrl" type="url" placeholder="https://ccu3.local:2122"></div>
+    <div class="homey-form-group"><label class="homey-form-label" for="mqttUrl" data-i18n="setup.mqtt_url"></label><input class="homey-form-input" id="mqttUrl" type="url" placeholder="mqtts://ccu3.local:8883"></div>
+    <div class="homey-form-group"><label class="homey-form-label" for="username" data-i18n="setup.username"></label><input class="homey-form-input" id="username" autocomplete="username"></div>
+    <div class="homey-form-group"><label class="homey-form-label" for="password" data-i18n="setup.password"></label><input class="homey-form-input" id="password" type="password" autocomplete="new-password"></div>
+    <div class="homey-form-group"><label class="homey-form-label" for="ca" data-i18n="setup.ca"></label><textarea class="homey-form-textarea" id="ca" rows="4"></textarea><p class="homey-form-hint" data-i18n="setup.ca_hint"></p></div>
+    <p class="homey-form-hint" data-i18n="setup.transport_hint"></p>
+  </fieldset>
+  <p id="status" role="status" aria-live="polite"></p>
+  <button id="continue" class="homey-button-primary-full" type="submit" data-i18n="setup.discover"></button>
+</form>
+<script src="connect.js"></script>

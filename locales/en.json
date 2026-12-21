@@ -7,19 +7,23 @@
     "connecting": "Connecting to CCU-Jack…",
     "bridge_offline": "CCU-Jack is offline or resynchronizing.",
     "unreachable": "Cannot reach the device (too far or died)",
-    "fault": "The sensor reports a device error. Error code: __code__",
-    "state_missing": "Waiting for valid sensor state and health datapoints.",
-    "update_failed": "Homey could not apply the sensor update. Waiting for the next report."
+    "fault": "The device reports an error. Error code: __code__",
+    "state_missing": "Waiting for valid device state and health datapoints.",
+    "update_failed": "Homey could not apply the device update. Waiting for the next report.",
+    "overheat": "The device reports overheating.",
+    "overload": "The device reports an overload."
   },
   "states": {
     "0": "Closed",
     "1": "Tilted",
-    "2": "Open"
+    "2": "Open",
+    "on": "On",
+    "off": "Off"
   },
   "errors": {
     "config": "Enter valid REST and MQTT URLs without embedded credentials. Use the separate username and password fields.",
     "certificate": "Enter a valid PEM CA certificate.",
-    "http": "Cannot read CCU-Jack. Check the REST URL, firewall and TLS certificate.",
+    "http": "Cannot access CCU-Jack. Check the REST URL, firewall and TLS certificate.",
     "http_timeout": "CCU-Jack did not respond in time.",
     "response": "CCU-Jack returned an unexpected response. This app requires CCU-Jack 2.4 or newer.",
     "auth": "CCU-Jack rejected the credentials or access permissions.",
@@ -27,7 +31,7 @@
     "subscribe": "CCU-Jack did not grant the required MQTT subscriptions.",
     "no_state": "No handle STATE datapoint was discovered. Remove and pair the device again.",
     "connection_missing": "Configure a CCU-Jack connection first.",
-    "duplicate": "This sensor is already connected.",
+    "duplicate": "This device is already connected.",
     "in_use": "Remove the paired devices using this connection before deleting it.",
     "request": "The request could not be completed.",
     "no_illumination": "The four illumination datapoints were not discovered. Remove and pair the device again.",
@@ -35,11 +39,16 @@
     "no_contact": "No supported contact STATE datapoint was discovered. Remove and pair the device again.",
     "discovery": "Cannot search for CCUs. Check local network access or enter the connection manually.",
     "discovery_ambiguous": "More than one address reported the same CCU serial. Check the network and enter the connection manually.",
-    "ccu_mismatch": "This connection belongs to another CCU serial. Add a separate connection for a different CCU."
+    "ccu_mismatch": "This connection belongs to another CCU serial. Add a separate connection for a different CCU.",
+    "no_switch": "No supported relay feedback and writable switch STATE datapoints were discovered. Remove and pair the device again.",
+    "switch_value": "The switch value must be on or off.",
+    "switch_failed": "CCU-Jack rejected the switching command.",
+    "switch_unavailable": "The plug is offline, unavailable or reconnecting. Try the action again when it is available.",
+    "switch_unconfirmed": "The relay did not confirm the requested state in time. Check the plug and any CCU channel links or programs."
   },
   "setup": {
     "title": "CCU-Jack connections",
-    "description": "Connect to CCU-Jack installed on your CCU3. Use a CCU-Jack account with permission to read device datapoints and subscribe to their MQTT status topics.",
+    "description": "Connect to CCU-Jack installed on your CCU3. Use a CCU-Jack account with permission to read device datapoints and subscribe to their MQTT status topics. Switching plugs also requires write permission for their STATE datapoint.",
     "connection": "Connection",
     "new_connection": "Add a connection…",
     "name": "Connection name",
@@ -53,11 +62,11 @@
     "ca_hint": "For CCU-Jack’s own certificate, paste cacert.pem here and use a hostname or IP address covered by its server certificate. Certificate verification stays enabled.",
     "transport_hint": "Default ports: HTTPS 2122 and MQTT over TLS 8883. HTTP 2121 and MQTT 1883 are also supported when explicitly selected. Use the same CCU-Jack account for both endpoints.",
     "testing": "Checking REST and MQTT access…",
-    "discover": "Discover sensors",
+    "discover": "Discover devices",
     "save": "Test and save",
     "delete": "Delete connection",
     "confirm_delete": "Delete this CCU-Jack connection?",
-    "saved": "Connection saved. Found __count__ supported sensors. Add them through Homey’s Add Device screen.",
+    "saved": "Connection saved. Found __count__ supported devices. Add them through Homey’s Add Device screen.",
     "find_ccus": "Find CCUs",
     "rediscover_ccu": "Rediscover CCU",
     "discovery_hint": "Find CCU3 controllers on the same local network. You can also enter the URLs manually. For an older connection without a saved CCU serial, select the correct controller once.",
@@ -70,9 +79,9 @@
     "ccu_selected": "Connection details filled in. Check the URLs, credentials and CA certificate, then test and save. CCU-Jack access has not been checked yet; the hostname or IP must be covered by its server certificate."
   },
   "settings": {
-    "subtitle": "CCU connections and live sensor values",
-    "devices": "Sensors",
-    "empty": "No paired sensors yet. Configure a CCU connection, then add a HomeMatic sensor in Homey.",
+    "subtitle": "CCU connections and live device values",
+    "devices": "Devices",
+    "empty": "No paired devices yet. Configure a CCU connection, then add a HomeMatic device in Homey.",
     "online": "Available",
     "datapoint": "Channel / value",
     "value": "Value",
@@ -83,7 +92,7 @@
     "invalid": "Invalid report",
     "good": "Good",
     "connections_tab": "CCU connections",
-    "devices_tab": "Live sensors",
+    "devices_tab": "Live devices",
     "navigation": "Settings sections",
     "connections_description": "Configure connections to your CCU controllers through CCU-Jack.",
     "controller_group": "Controller",
@@ -91,7 +100,7 @@
     "credentials_group": "Sign-in and certificate",
     "ca_short_hint": "CA certificate used to verify the CCU-Jack server.",
     "connection_help": "Connection help",
-    "devices_description": "Current sensor readings. Expand a sensor to inspect all its datapoints.",
+    "devices_description": "Current device readings. Expand a device to inspect all its datapoints.",
     "go_connections": "Go to CCU connections",
     "all_datapoints": "All datapoints (__count__)",
     "unknown_value": "No current value",
@@ -103,6 +112,8 @@
     "illumination_average": "Average illuminance",
     "illumination_lowest": "Lowest illuminance",
     "illumination_highest": "Highest illuminance",
-    "battery_estimate": "Battery (estimated)"
+    "battery_estimate": "Battery (estimated)",
+    "switch_state": "Switch state",
+    "device_temperature": "Device temperature"
   }
 }
