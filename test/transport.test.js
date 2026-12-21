@@ -9,6 +9,7 @@ const { SrhState } = require('../lib/srh-state');
 const { points, serial, topic, values } = require('./fixtures/srh');
 const { fixtures, until } = require('./helpers');
 const slo = require('./fixtures/slo');
+const stho = require('./fixtures/stho');
 
 test('discover supported models, filter each driver, derive topics and read a bounded snapshot', async t => {
   const { config, requests } = await fixtures(t);
@@ -17,9 +18,12 @@ test('discover supported models, filter each driver, derive topics and read a bo
   const client = new VeapClient(config);
   assert.deepEqual(await client.discover(), [
     { serial, name: 'Test window' }, { serial: slo.serial, name: 'Test light sensor' },
+    { serial: stho.serial, name: 'Test outdoor sensor' },
   ]);
   assert.deepEqual(await client.discover('HmIP-SRH'), [{ serial, name: 'Test window' }]);
   assert.deepEqual(await client.discover('HmIP-SLO'), [{ serial: slo.serial, name: 'Test light sensor' }]);
+  assert.deepEqual(await client.discover('HmIP-STHO-A'), [{ serial: stho.serial, name: 'Test outdoor sensor' }]);
+  assert.deepEqual(await client.datapoints(stho.serial), stho.points);
   assert.deepEqual(await client.datapoints(slo.serial), slo.points);
   assert.deepEqual(await client.datapoints(serial), points);
   assert.equal((await client.snapshot(points)).length, points.length);

@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 const { points, values } = require('./fixtures/srh');
 const slo = require('./fixtures/slo');
+const stho = require('./fixtures/stho');
 const { until } = require('./helpers');
 const locale = require('../locales/en.json');
 
@@ -81,7 +82,7 @@ test('settings render every datapoint safely, update from push events and keep s
   assert.equal(document.getElementById('empty').hidden, false);
 });
 
-for (const model of ['HmIP-SRH', 'HmIP-SLO']) {
+for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A']) {
   test(`${model} pairing adds a connection then navigates to real device discovery`, async t => {
     const dom = new JSDOM(fs.readFileSync(`drivers/${model}/pair/connect.html`, 'utf8'), { runScripts: 'outside-only' });
     t.after(() => dom.window.close());
@@ -110,7 +111,7 @@ for (const model of ['HmIP-SRH', 'HmIP-SLO']) {
   });
 }
 
-test('settings display mixed SRH/SLO datapoints and update or remove each sensor independently', async t => {
+test('settings display mixed SRH/SLO/STHO datapoints and update or remove each sensor independently', async t => {
   const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
   t.after(() => dom.window.close());
   const events = new Map();
@@ -119,6 +120,8 @@ test('settings display mixed SRH/SLO datapoints and update or remove each sensor
       datapoints: points.map(point => ({ ...point, pv: values[point.topic], current: true })) },
     { id: 'light', model: 'HmIP-SLO', serial: slo.serial, name: '<b>Garden</b>', available: true,
       datapoints: slo.points.map(point => ({ ...point, pv: slo.values[point.topic], current: true })) },
+    { id: 'climate', model: 'HmIP-STHO-A', serial: stho.serial, name: 'Outdoor', available: true,
+      datapoints: stho.points.map(point => ({ ...point, pv: stho.values[point.topic], current: true })) },
   ];
   const homey = {
     __: translate, ready() {}, on: (name, callback) => events.set(name, callback),
@@ -128,7 +131,15 @@ test('settings display mixed SRH/SLO datapoints and update or remove each sensor
   vm.runInContext(fs.readFileSync('settings/settings.js', 'utf8'), dom.getInternalVMContext());
   dom.window.onHomeyReady(homey);
   const { document } = dom.window;
-  await until(() => document.querySelectorAll('article').length === 2);
+  await until(() => document.querySelectorAll('article').length === 3);
+  const climate = document.querySelector('[data-id="climate"]');
+  assert.equal(climate.querySelectorAll('tbody tr').length, stho.points.length);
+  assert.match(climate.textContent, /TEMPERATURE_OUT_OF_RANGE/);
+  const changedClimate = structuredClone(devices[2]);
+  changedClimate.revision = 2;
+  changedClimate.datapoints.find(point => point.id === 'ACTUAL_TEMPERATURE').pv = { v: -12.3, ts: 2000, s: 0 };
+  events.get('srh_device')(changedClimate);
+  assert.match(climate.textContent, /-12.3/);
   const light = document.querySelector('[data-id="light"]');
   assert.equal(light.querySelector('h3').textContent, '<b>Garden</b>');
   assert.equal(light.querySelectorAll('b').length, 0);
@@ -149,8 +160,11 @@ test('settings display mixed SRH/SLO datapoints and update or remove each sensor
   assert.equal(light.querySelectorAll('tbody .stale').length, slo.points.length);
   assert.match(light.querySelector('p').textContent, /CCU-Jack is offline/);
   events.get('srh_removed')('light');
-  assert.equal(document.querySelectorAll('article').length, 1);
+  assert.equal(document.querySelectorAll('article').length, 2);
   assert.equal(document.getElementById('empty').hidden, true);
+  assert.match(climate.textContent, /-12.3/);
+  events.get('srh_removed')('climate');
+  assert.equal(document.querySelectorAll('article').length, 1);
   events.get('srh_removed')('handle');
   assert.equal(document.getElementById('empty').hidden, false);
 });

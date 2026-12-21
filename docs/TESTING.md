@@ -23,8 +23,13 @@ reconnect/resubscription, shared client ownership, shutdown, capability/Flow ord
 aggregate conditions, secret redaction, and connection edits. SLO coverage includes
 all four lux mappings, zero/fractional readings, status/quality gating, missing
 optional datapoints, two-AA battery conversion, all four change triggers, arbitrary
-channels and mixed-model client ownership. DOM tests cover pairing for both models
-and independent realtime updates/removal in a mixed-model settings view.
+channels and mixed-model client ownership. STHO-A coverage includes both climate
+mappings, negative/zero/boundary readings,
+invalid payloads, per-channel status/quality gating, battery conversion, partial
+initialization, faults, repeated-write suppression, retained values, reconnects,
+connection edits, shutdown and mixed ownership with both other supported models.
+DOM tests cover pairing for all three models and independent realtime
+updates/removal in a mixed-model settings view.
 
 The two-sensor Flow regression checks app-wide trigger evaluation as each open
 sensor closes: any-closed passes after the first, and all-closed after the last.
@@ -42,17 +47,21 @@ been performed in this workspace.
 
 1. Install the app with Homey CLI and save working CCU-Jack REST/MQTT endpoints.
 2. Check authentication and certificate trust, then discover and pair at least
-   two HmIP-SRH sensors and one HmIP-SLO. Confirm each driver's discovery excludes
-   other model types, incomplete metadata and existing pairings.
+   two HmIP-SRH sensors, one HmIP-SLO and one HmIP-STHO-A. Confirm each driver
+   excludes other model types, incomplete metadata and existing pairings.
 3. Compare native values and every datapoint row with the CCU-Jack navigator.
    Confirm the actual channel mapping, handle enum, all four illuminance values,
    measurement statuses, two-cell voltage and RSSI encodings. Confirm SLO reporting
    cadence and whether current illumination updates on the selected firmware.
+   Compare STHO-A temperature, humidity, their statuses and battery voltage; verify
+   negative and zero temperature readings when practical.
 4. Move each handle closed → tilted → open and back, including quick changes.
    Verify one custom trigger per received live transition, with conditions seeing
    the new value and tags identifying the correct device. Vary light on the SLO,
    checking the four custom change cards and numeric tags against CCU-Jack.
    Check Homey's built-in comparison cards and null/unknown rendering separately.
+   For STHO-A, check the standard temperature/humidity change cards, numeric tags
+   and comparisons, including Homey's initialization/recovery behavior.
 5. Confirm low battery, tamper, device reachability and explicit error reporting
    using safe device/CCU facilities. Verify availability recovery.
 6. Restart the app and interrupt/restore CCU-Jack. Confirm unavailable reasons,

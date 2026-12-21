@@ -1,21 +1,21 @@
 # CCU-Jack integration
 
-HmIP-SRH and HmIP-SLO are implemented. The other two model drivers remain placeholders.
+HmIP-SRH, HmIP-SLO and HmIP-STHO-A are implemented. HmIP-SWDM-2 remains a placeholder.
 
 ## Data path
 
 ```text
-HmIP-SRH/SLO -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
-                                     -> per-device update queue
-                                     -> native capabilities -> custom Flows
-                                     -> live app settings value table
+HmIP-SRH/SLO/STHO-A -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
+                                            -> per-device update queue
+                                            -> native capabilities -> custom Flows
+                                            -> live app settings value table
 
 Pairing/reconnection -> VEAP REST -> inventory / metadata / initial snapshot
 ```
 
-`lib/ccu-jack/veap.js` uses CCU-Jack 2.4+'s `~query` service to find HmIP-SRH and HmIP-SLO
-inventory and datapoint metadata. Discovered `mqttStatusTopic` values determine
-subscriptions; channel numbers are not assumed. Pairing stores metadata and a
+`lib/ccu-jack/veap.js` uses CCU-Jack 2.4+'s `~query` service to find inventory
+and datapoint metadata for HmIP-SRH, HmIP-SLO and HmIP-STHO-A. Discovered
+`mqttStatusTopic` values determine subscriptions; channel numbers are not assumed. Pairing stores metadata and a
 stable saved-connection ID plus sensor serial, without credentials.
 
 `lib/ccu-jack/connection.js` uses MQTT.js with MQTT 3.1.1, clean sessions and QoS 1
@@ -46,8 +46,8 @@ later live transition while the device is available can trigger a custom card. S
 On reconnect, old capabilities remain last-known values until fresh initialization;
 the diagnostics page marks stale rows. No missed transitions are synthesized.
 
-`lib/ccu-jack/device.js` shares the lifecycle for both models and serializes capability writes, availability changes and Flow
-triggers. Custom triggers see the updated state and availability. Standard capability cards
+`lib/ccu-jack/device.js` shares the lifecycle for all three models and serializes
+capability writes, availability changes and Flow triggers. Custom triggers see the updated state and availability. Standard capability cards
 are controlled by Homey and have Homey's own initialization semantics.
 
 Explicit `UNREACH` and `ERROR_CODE` faults remain distinct from MQTT connectivity
@@ -60,8 +60,8 @@ status message as well.
 
 ## UI and configuration
 
-Native read-only capabilities show handle position or four illuminance values,
-estimated battery, low battery, voltage and device RSSI; SRH also shows tamper.
+Native read-only capabilities show handle position, four illuminance values or
+outdoor temperature and humidity, estimated battery, low battery, voltage and device RSSI; SRH also shows tamper.
 SLO retains all four `measure_luminance.*` IDs and uses the reference two-AA-cell
 2.4–3.0 V battery estimate, rather than SRH's one-cell range. Discovered measurement
 status flags must be normal (0); unknown/overflow and invalid process values clear
@@ -73,12 +73,23 @@ are calculated locally. App settings show every discovered status
 datapoint, including `RSSI_PEER` for reference. Device initialization removes the former
 `measure_signal_strength.ccu` capability from existing paired sensors.
 Pairing uses `lib/ccu-jack/pair.js` with an explicit model filter and required
-measurement IDs, so the two drivers cannot pair each other's devices. Both have
-the same connection editor view. Connection checks count both supported models.
+measurement IDs, so drivers cannot pair each other's devices. All three have
+the same connection editor view. Connection checks count all supported models.
+
+`lib/stho-state.js` validates HmIP-STHO-A temperature (−20 to +55 °C), humidity
+(0–99%) and optional voltage (0–5 V), with strict metadata types and per-channel
+status gating. Both climate readings and all discovered health datapoints must
+be valid for availability. An unusable reading clears only its own capability;
+optional absent datapoints stay unknown. Two AA cells use the reference 2.4–3.0 V
+battery estimate, capped at 10% when `LOW_BAT` is true. Other discovered values
+such as `TEMPERATURE_OUT_OF_RANGE` are exposed through diagnostics. It uses
+Homey's built-in capability Flow cards and adds no custom triggers. Repeated
+values skip capability writes; Homey controls built-in card behavior during
+initialization, retained updates and recovery.
 
 The browser gets one snapshot via the authenticated app API and subsequent values
 through Homey realtime events, without polling. The legacy `srh_device` and
-`srh_removed` event names serve both models; diagnostics include the model ID. Values/names are rendered as text.
+`srh_removed` event names serve all three models; diagnostics include the model ID. Values/names are rendered as text.
 
 Saved CCU configurations use random persistent IDs. Secrets reside only in app
 settings and are redacted from configuration API responses and pairing results.
@@ -110,6 +121,8 @@ Homey and do not share these custom initialization guarantees.
 
 ## Sources and next models
 
+- [HmIP-STHO-A manufacturer specifications](https://homematic-ip.com/en/product/temperature-and-humidity-sensor-outdoor-anthracite)
+- [STHO-A datapoint/status examples](https://forum.fhem.de/index.php?topic=97923.0)
 - [HmIP-SLO manufacturer datasheet](https://homematic-ip.com/sites/default/files/downloads/hmip-slo-151566a0-datasheet.pdf)
 - [SLO datapoint and status examples](https://forum.fhem.de/index.php?topic=107077.330)
 - [SLO current reading firmware report](https://github.com/OpenCCU/OpenCCU/issues/3453)

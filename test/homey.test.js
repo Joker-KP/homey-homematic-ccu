@@ -6,6 +6,7 @@ const Module = require('node:module');
 const { fixtures, until } = require('./helpers');
 const { points, serial, values, topic } = require('./fixtures/srh');
 const slo = require('./fixtures/slo');
+const stho = require('./fixtures/stho');
 
 class MockDevice {
   constructor(homey, driver, data, store) {
@@ -34,12 +35,13 @@ class MockDevice {
 }
 
 class MockDriver {
+  async onInit() {}
   getDevices() { return this.devices; }
   error() {}
 }
 
 const originalLoad = Module._load;
-let App, Driver, Device, SloDriver, SloDevice;
+let App, Driver, Device, SloDriver, SloDevice, SthoDriver, SthoDevice;
 try {
   Module._load = function (id, ...args) {
     if (id === 'homey') return { App: class { log() {} error() {} }, Driver: MockDriver, Device: MockDevice };
@@ -50,6 +52,8 @@ try {
   Device = require('../drivers/HmIP-SRH/device');
   SloDriver = require('../drivers/HmIP-SLO/driver');
   SloDevice = require('../drivers/HmIP-SLO/device');
+  SthoDriver = require('../drivers/HmIP-STHO-A/driver');
+  SthoDevice = require('../drivers/HmIP-STHO-A/device');
 } finally { Module._load = originalLoad; }
 
 async function setup(t, DriverClass = Driver, fixtureOptions) {
@@ -472,4 +476,181 @@ test('deleting SLO during a pending measurement write cannot trigger a Flow or r
   assert.deepEqual(env.triggers, []);
   assert.equal(env.app.devices.size, 0);
   assert.equal(env.app.connections.get('fixture-ccu').closed, true);
+});
+
+test('STHO pairing filters models and existing pairings, requires both measurements and stores no credentials', async t => {
+  const { driver, requests } = await setup(t, SthoDriver);
+  const handlers = new Map();
+  await driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
+  await assert.rejects(handlers.get('list_devices')(), /errors.connection_missing/);
+  assert.deepEqual(await handlers.get('connections')(), [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
+  await handlers.get('select_connection')('fixture-ccu');
+  const result = await handlers.get('list_devices')();
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'Test outdoor sensor');
+  assert.deepEqual(result[0].data,
+    { id: `fixture-ccu:${stho.serial}`, connectionId: 'fixture-ccu', serial: stho.serial });
+  assert.deepEqual(result[0].store.points, stho.points);
+  assert.equal(requests.some(request => request.url.includes(serial) || request.url.includes(slo.serial)), false);
+  assert.equal(/password|username|mqttUrl|restUrl/.test(JSON.stringify(result)), false);
+  driver.devices = [{ getData: () => result[0].data }];
+  assert.deepEqual(await handlers.get('list_devices')(), []);
+  for (const missing of ['ACTUAL_TEMPERATURE', 'HUMIDITY']) {
+    const incomplete = await setup(t, SthoDriver, { handler: (req, res) => {
+      const mask = new URL(req.url, 'http://fixture').searchParams.get('~path');
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(mask === '/device/*'
+        ? [{ '~path': `/device/${stho.serial}`, type: 'HmIP-STHO-A' }]
+        : stho.metadata.filter(point => point.id !== missing)));
+    } });
+    const otherHandlers = new Map();
+    await incomplete.driver.onPair({ setHandler: (name, handler) => otherHandlers.set(name, handler) });
+    await otherHandlers.get('select_connection')('fixture-ccu');
+    assert.deepEqual(await otherHandlers.get('list_devices')(), []);
+  }
+});
+
+async function addStho(env) {
+  const device = new SthoDevice(env.homey, env.driver,
+    { id: `fixture-ccu:${stho.serial}`, serial: stho.serial, connectionId: 'fixture-ccu' }, { points: stho.points });
+  env.driver.devices = [device];
+  await device.onInit();
+  await until(() => device.getAvailable());
+  await device.updates;
+  return device;
+}
+
+test('STHO MQTT updates native values and diagnostics, skips repeated writes and handles invalid state, statuses and faults', async t => {
+  const env = await setup(t, SthoDriver);
+  for (const [topic, pv] of Object.entries(stho.values)) await env.publish(topic, pv);
+  const device = await addStho(env);
+  assert.equal(device.getCapabilityValue('measure_temperature'), -5.3);
+  assert.equal(device.getCapabilityValue('measure_humidity'), 67);
+  assert.equal(device.getCapabilityValue('measure_battery'), 80);
+  assert.equal(device.getCapabilityValue('alarm_battery'), false);
+  assert.equal(device.getCapabilityValue('measure_voltage'), 2.85);
+  assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);
+  assert.equal(device.describe().model, 'HmIP-STHO-A');
+  assert.equal(device.describe().datapoints.length, stho.points.length);
+  const writes = [];
+  const write = device.setCapabilityValue.bind(device);
+  device.setCapabilityValue = async (capability, value) => {
+    writes.push({ capability, value });
+    await write(capability, value);
+  };
+  for (const ts of [2000, 2001]) await env.publish(stho.topic('ACTUAL_TEMPERATURE'), { v: 0, ts, s: 0 });
+  await until(() => device.state.values.get(stho.topic('ACTUAL_TEMPERATURE'))?.ts === 2001);
+  await device.updates;
+  assert.deepEqual(writes, [{ capability: 'measure_temperature', value: 0 }]);
+  await env.publish(stho.topic('HUMIDITY'), { v: 99, ts: 2000, s: 0 });
+  await until(() => device.getCapabilityValue('measure_humidity') === 99);
+  await env.publish(stho.topic('ACTUAL_TEMPERATURE'), { v: 'bad', ts: 3000, s: 0 });
+  await until(() => device.getCapabilityValue('measure_temperature') === null && !device.getAvailable());
+  assert.equal(device.describe().reason, 'device.state_missing');
+  assert.equal(device.getCapabilityValue('measure_humidity'), 99);
+  await env.publish(stho.topic('ACTUAL_TEMPERATURE'), { v: 1.2, ts: 3001, s: 0 });
+  await until(() => device.getAvailable());
+  await env.publish(stho.topic('HUMIDITY_STATUS'), { v: 2, ts: 4000, s: 0 });
+  await until(() => device.getCapabilityValue('measure_humidity') === null && !device.getAvailable());
+  await env.publish(stho.topic('HUMIDITY_STATUS'), { v: 0, ts: 4001, s: 0 });
+  await until(() => device.getAvailable());
+  assert.equal(device.getCapabilityValue('measure_humidity'), 99);
+  await env.publish(stho.topic('UNREACH'), { v: true, ts: 5000, s: 0 });
+  await until(() => device.describe().reason === 'device.unreachable');
+  await env.publish(stho.topic('ERROR_CODE'), { v: 7, ts: 5000, s: 0 });
+  await env.publish(stho.topic('UNREACH'), { v: false, ts: 5001, s: 0 });
+  await until(() => device.describe().reason === 'device.fault');
+  assert.equal(device.describe().errorCode, 7);
+  await env.publish(stho.topic('ERROR_CODE'), { v: 0, ts: 5001, s: 0 });
+  await until(() => device.getAvailable());
+  await device.updates;
+  assert.deepEqual(env.triggers, []);
+  assert.ok(env.events.some(event => event.name === 'srh_device' && event.data.model === 'HmIP-STHO-A'));
+});
+
+test('STHO shares one MQTT connection with SRH and SLO and resynchronizes after broker outages without custom events', async t => {
+  const env = await setup(t, SthoDriver);
+  for (const [topic, pv] of Object.entries({ ...values, ...slo.values, ...stho.values })) await env.publish(topic, pv);
+  const climate = await addStho(env);
+  const others = [];
+  for (const [DriverClass, DeviceClass, fixture] of [[Driver, Device, { serial, points }], [SloDriver, SloDevice, slo]]) {
+    const driver = new DriverClass();
+    driver.homey = env.homey;
+    const device = new DeviceClass(env.homey, driver,
+      { id: `fixture-ccu:${fixture.serial}`, serial: fixture.serial, connectionId: 'fixture-ccu' }, { points: fixture.points });
+    driver.devices = [device];
+    await driver.onInit();
+    await device.onInit();
+    others.push(device);
+  }
+  await until(() => others.every(device => device.getAvailable()));
+  const connection = env.app.connections.get('fixture-ccu');
+  assert.equal(connection.watchers.size, 3);
+  assert.equal(Object.keys(env.broker.clients).length, 1);
+  connection.retryMin = connection.delay = 30;
+  connection.retryMax = 60;
+  for (const client of Object.values(env.broker.clients)) client.close();
+  await until(() => !climate.getAvailable() && others.every(device => !device.getAvailable()));
+  assert.equal(climate.describe().reason, 'device.bridge_offline');
+  assert.equal(climate.describe().datapoints.every(point => !point.current), true);
+  await env.publish(stho.topic('ACTUAL_TEMPERATURE'), { v: -10.2, ts: 3000, s: 0 });
+  await until(() => climate.getAvailable() && others.every(device => device.getAvailable())
+    && climate.getCapabilityValue('measure_temperature') === -10.2);
+  await Promise.all([climate.updates, ...others.map(device => device.updates)]);
+  assert.deepEqual(env.triggers, []);
+  await climate.onDeleted();
+  assert.equal(connection.closed, false);
+  assert.equal(connection.watchers.size, 2);
+  assert.ok(env.events.some(event => event.name === 'srh_removed' && event.data === climate.getData().id));
+  await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 30, ts: 4000, s: 0 });
+  await until(() => env.triggers.length === 1);
+  await Promise.all(others.map(device => device.onDeleted()));
+  assert.equal(connection.closed, true);
+  assert.equal(connection.retryTimer, null);
+});
+
+test('STHO connection edits preserve identity, count all supported models and clean up on shutdown', async t => {
+  const env = await setup(t, SthoDriver);
+  const device = await addStho(env);
+  const data = { ...device.getData() };
+  const saved = await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
+  assert.equal(saved.found, 3);
+  await until(() => device.getAvailable());
+  await device.updates;
+  assert.deepEqual(device.getData(), data);
+  assert.deepEqual(env.triggers, []);
+  const events = env.events.length;
+  await device.onRenamed();
+  assert.equal(env.events.length, events + 1);
+  await assert.rejects(env.app.deleteConnection('fixture-ccu'), /errors.in_use/);
+  const connection = env.app.connections.get('fixture-ccu');
+  await device.onUninit();
+  assert.equal(env.app.devices.size, 0);
+  assert.equal(connection.closed, true);
+  assert.equal(connection.watchers.size, 0);
+  await env.app.deleteConnection('fixture-ccu');
+});
+
+test('STHO deletion cancels queued updates and malformed stored metadata reports a localized error', async t => {
+  const env = await setup(t, SthoDriver);
+  const device = await addStho(env);
+  let release;
+  const write = device.setCapabilityValue.bind(device);
+  device.setCapabilityValue = async (capability, value) => {
+    if (capability === 'measure_temperature') await new Promise(resolve => { release = resolve; });
+    await write(capability, value);
+  };
+  await env.publish(stho.topic('ACTUAL_TEMPERATURE'), { v: 2, ts: 2000, s: 0 });
+  await until(() => release);
+  const deletion = device.onDeleted();
+  release();
+  await deletion;
+  await device.restartConnection();
+  assert.equal(env.app.devices.size, 0);
+  assert.equal(env.app.connections.get('fixture-ccu').closed, true);
+  const incomplete = new SthoDevice(env.homey, env.driver, device.getData(), { points: [] });
+  await incomplete.onInit();
+  assert.equal(incomplete.getAvailable(), false);
+  assert.equal(incomplete.describe().reason, 'errors.no_climate');
+  await incomplete.onDeleted();
 });

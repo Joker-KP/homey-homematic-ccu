@@ -617,7 +617,9 @@
         "measure_battery",
         "measure_humidity",
         "measure_temperature",
-        "measure_signal_strength"
+        "measure_signal_strength",
+        "alarm_battery",
+        "measure_voltage"
       ],
       "energy": {
         "batteries": [
@@ -638,6 +640,12 @@
       },
       "pair": [
         {
+          "id": "connect",
+          "navigation": {
+            "next": "list_devices"
+          }
+        },
+        {
           "id": "list_devices",
           "template": "list_devices",
           "navigation": {
@@ -649,6 +657,28 @@
           "template": "add_devices"
         }
       ],
+      "capabilitiesOptions": {
+        "measure_temperature": {
+          "decimals": 1
+        },
+        "measure_signal_strength": {
+          "title": {
+            "en": "Signal strength",
+            "pl": "Siła sygnału"
+          },
+          "units": {
+            "en": "dBm",
+            "pl": "dBm"
+          },
+          "decimals": 0
+        }
+      },
+      "uiComponents": {
+        "summary": [
+          "measure_temperature",
+          "measure_humidity"
+        ]
+      },
       "id": "HmIP-STHO-A"
     },
     {

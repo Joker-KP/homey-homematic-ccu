@@ -14,7 +14,9 @@ A local Homey SDK 3 app for HomeMatic IP sensors connected to a CCU3 running
 a view of all discovered device datapoints, and six custom Flow cards.
 **HmIP-SLO is implemented:** discovery, pairing, four illuminance readings, battery,
 voltage, signal strength, a complete datapoint view and four custom Flow cards.
-HmIP-STHO-A and HmIP-SWDM-2 remain placeholders with pairing blocked.
+**HmIP-STHO-A is implemented:** discovery, pairing, temperature, humidity, battery,
+voltage, signal strength and a complete datapoint view.
+HmIP-SWDM-2 remains a placeholder with pairing blocked.
 
 Device updates arrive through MQTT. REST is used for discovery and a current-value
 snapshot on connection/reconnection; there is no state polling or LAST_CHANGE
@@ -23,7 +25,7 @@ system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack
 ## Connect and pair a sensor
 
 1. Install CCU-Jack on the CCU3 and pair the sensor with the CCU as usual.
-2. In Homey, choose **Add Device → HomeMatic → HmIP-SRH** or **HmIP-SLO**.
+2. In Homey, choose **Add Device → HomeMatic → HmIP-SRH**, **HmIP-SLO** or **HmIP-STHO-A**.
 3. Select a saved connection or add one using the CCU-Jack REST and MQTT URLs.
    Typical TLS endpoints are `https://ccu3.local:2122` and
    `mqtts://ccu3.local:8883`. Replace the host with your CCU3's reachable address.
@@ -92,6 +94,29 @@ does not calculate its own averages or extrema. Some SLO firmware/configurations
 report statistics cyclically without updating the current reading; check actual
 values and notifications in CCU-Jack rather than assuming a reporting interval.
 
+The HmIP-STHO-A outdoor sensor exposes these read-only values:
+
+| CCU datapoint | Homey capability |
+| --- | --- |
+| `ACTUAL_TEMPERATURE` | `measure_temperature` in °C |
+| `HUMIDITY` | `measure_humidity` in % |
+| `OPERATING_VOLTAGE` | `measure_voltage` and estimated `measure_battery` |
+| `LOW_BAT` | `alarm_battery`; constrains the battery estimate |
+| `RSSI_DEVICE` | `measure_signal_strength` in dBm |
+
+STHO-A uses the same two-AA-cell **2.4–3.0 V** battery estimate as SLO, with
+low battery capped at 10%. Temperature accepts finite values in the manufacturer's
+**−20 to +55 °C** measuring range; humidity accepts **0–99%**. Zero and negative
+temperatures are valid. Metadata types are respected; integer humidity datapoints
+reject fractional reports. Discovered `ACTUAL_TEMPERATURE_STATUS`, `HUMIDITY_STATUS`
+and `OPERATING_VOLTAGE_STATUS` gate only their matching channel's reading, with
+status 0 required. Invalid values, bad process quality or unusable statuses clear
+the affected capability to unknown. Availability requires both climate readings
+and all discovered health datapoints. Other valid readings stay visible if one
+measurement is unusable. Optional battery, voltage, RSSI and absent status datapoints
+do not block availability. All other discovered datapoints, including
+`TEMPERATURE_OUT_OF_RANGE`, remain visible in app settings.
+
 Open **HomeMatic app settings → Sensors** to see **all discovered
 status datapoints**, including configuration/update flags, raw voltage status,
 reachability and error codes. Each row shows channel/name, value, unit, process
@@ -138,6 +163,11 @@ requires a validated live value change from a valid baseline while available.
 Invalid readings, status recovery and repeated reports do not trigger these cards.
 Use Homey's standard numeric capability cards/tags for comparisons. Built-in
 capability Flow behavior, including initialization, remains controlled by Homey.
+
+HmIP-STHO-A uses Homey's standard temperature, humidity, battery, voltage and
+signal capability cards and tags. It adds no custom Flow cards; built-in card
+initialization and recovery behavior remains controlled by Homey. Repeated
+same-value reports do not cause repeated capability writes.
 
 Initial values and reconnect snapshots do not trigger the custom sensor-change
 cards. Repeated same-value reports do not generate physical transitions. Updates
@@ -191,11 +221,11 @@ app.js / api.js       Shared connection ownership and authenticated app API
 assets/               Reused app icon and store images
 lib/ccu-jack/         Configuration, bounded VEAP requests and MQTT lifecycle
 lib/datapoint-state.js Shared process-value validation and health
-lib/{srh,slo}-state.js Model-specific capability conversion and change detection
+lib/{srh,slo,stho}-state.js Model-specific validated capability conversion
 lib/ccu-jack/{device,pair}.js Shared device lifecycle and pairing handlers
-lib/driver.js         Pairing placeholder for the other two models
-lib/device.js         Unavailable placeholder for the other two models
-drivers/HmIP-{SRH,SLO}/ Pairing UI, model capabilities and custom Flow behavior
+lib/driver.js         Pairing placeholder for HmIP-SWDM-2
+lib/device.js         Unavailable placeholder for HmIP-SWDM-2
+drivers/HmIP-{SRH,SLO,STHO-A}/ Pairing UI and model capability contracts
 settings/             Connection editor and live datapoint viewer
 locales/              English and Polish application messages
 test/                 Protocol, device, Flow and UI fixtures/tests

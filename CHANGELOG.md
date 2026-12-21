@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Implement HmIP-STHO-A pairing, temperature, humidity, two-cell battery estimate,
+  voltage, low-battery alarm and signal through the shared CCU-Jack lifecycle.
+- Validate climate measurement types, ranges and channel-specific statuses; expose
+  every discovered datapoint and use Homey's standard capability Flow cards.
+- Add STHO-A state, pairing, MQTT outage/reconnect and UI tests, including a shared
+  connection with SRH and SLO. Update English/Polish messages and documentation.
+
 - Implement HmIP-SLO pairing, four illuminance readings, two-cell battery estimate,
   voltage, low-battery alarm and signal through the shared CCU-Jack lifecycle.
 - Add four SLO illuminance-change Flow cards with startup/reconnect suppression,

@@ -4,6 +4,7 @@ const http = require('node:http');
 const net = require('node:net');
 const { metadata, serial, values } = require('./fixtures/srh');
 const slo = require('./fixtures/slo');
+const stho = require('./fixtures/stho');
 
 async function listen(server) {
   await new Promise((resolve, reject) => {
@@ -29,14 +30,16 @@ async function fixtures(t, { handler, brokerOptions = {} } = {}) {
       res.end(JSON.stringify(mask === '/device/*' ? [
         { '~path': `/device/${serial}`, type: 'HmIP-SRH', title: 'Test window' },
         { '~path': `/device/${slo.serial}`, type: 'HmIP-SLO', title: 'Test light sensor' },
-        { '~path': '/device/OTHER001', type: 'HmIP-STHO-A', title: 'Other model' },
-      ] : mask === `/device/${slo.serial}/*/*` ? slo.metadata : metadata));
+        { '~path': `/device/${stho.serial}`, type: 'HmIP-STHO-A', title: 'Test outdoor sensor' },
+        { '~path': '/device/OTHER001', type: 'HmIP-SWDM-2', title: 'Other model' },
+      ] : mask === `/device/${slo.serial}/*/*` ? slo.metadata
+        : mask === `/device/${stho.serial}/*/*` ? stho.metadata : metadata));
     } else if (url.pathname === '/~exgdata') {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString());
       res.end(JSON.stringify({ readResults: body.readPaths.map(path => ({
-        pv: { ...values, ...slo.values }[path.replace('/device/', 'device/status/')],
+        pv: { ...values, ...slo.values, ...stho.values }[path.replace('/device/', 'device/status/')],
       })) }));
     } else { res.statusCode = 404; res.end('{}'); }
   });
