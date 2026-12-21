@@ -14,10 +14,14 @@ Reused reference material:
 - .homeycompose/capabilities/homematic_rhs_state.json
 - .homeycompose/flow/ and HmIP-SRH driver Flow definitions (adapted)
 
-The app store PNGs are rasterized from the existing reference app SVG icon at
-Homey's required dimensions. Device graphics are copied unchanged. Any marks
-shown in graphics remain the property of their respective owners; no additional
-trademark rights or affiliation are claimed.
+The app store PNGs are AI-generated photographic artwork showing a window handle
+sensor in a sunlit home, exported at Homey's required dimensions (2026-12-21).
+Public eQ-3/Homematic IP product and installation images were used as visual
+references for the HmIP-SRH's appearance and mounting; those source images are
+not bundled. Generation details and reference URLs are in docs/APP-IMAGE.md.
+Device graphics are copied unchanged. Any marks shown in graphics remain the
+property of their respective owners; no additional trademark rights or
+affiliation are claimed.
 
 Modifications made 2026-12-20:
 New app identity, scaffold entry points, shared placeholder classes, localized
