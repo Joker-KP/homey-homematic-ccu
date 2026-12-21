@@ -1,126 +1,20 @@
 'use strict';
 
-const Homey = require('homey');
+const JackDevice = require('../../lib/ccu-jack/device');
 const { SrhState } = require('../../lib/srh-state');
 
-const CAPABILITIES = [
-  'homematic_rhs_state', 'measure_battery', 'measure_signal_strength', 'alarm_tamper',
-  'alarm_battery', 'measure_voltage',
-];
+const MODEL = {
+  id: 'HmIP-SRH', State: SrhState, noStateError: 'errors.no_state',
+  capabilities: [
+    'homematic_rhs_state', 'measure_battery', 'measure_signal_strength', 'alarm_tamper',
+    'alarm_battery', 'measure_voltage',
+  ],
+};
 
-module.exports = class SrhDevice extends Homey.Device {
-  async onInit() {
-    this.updates = Promise.resolve();
-    this.generation = 0;
-    this.lifecycle = Promise.resolve();
-    this.disposed = false;
-    if (this.hasCapability('measure_signal_strength.ccu')) {
-      await this.removeCapability('measure_signal_strength.ccu');
-    }
-    for (const capability of CAPABILITIES) {
-      if (!this.hasCapability(capability)) await this.addCapability(capability);
-    }
-    this.homey.app.devices.add(this);
-    await this.restartConnection();
-  }
+module.exports = class SrhDevice extends JackDevice {
+  get model() { return MODEL; }
 
-  restartConnection() {
-    const restart = async () => {
-      if (this.disposed || this.homey.app.stopping) return;
-      this.stopConnection();
-      const generation = this.generation;
-      await this.updates;
-      if (this.disposed || this.homey.app.stopping || generation !== this.generation) return;
-      await this.setUnavailable(this.homey.__('device.connecting'));
-      if (this.disposed || this.homey.app.stopping || generation !== this.generation) return;
-      this.failure = null;
-      try {
-        const points = this.getStoreValue('points');
-        if (!Array.isArray(points)) throw new Error('errors.no_state');
-        this.state = new SrhState(points);
-        const connection = this.homey.app.getConnection(this.getData().connectionId);
-        const enqueue = operation => {
-          this.updates = this.updates.then(async () => {
-            if (generation !== this.generation) return;
-            await operation();
-            if (generation === this.generation) this.homey.app.publishDevice(this);
-          }).catch(async () => {
-            this.error('HmIP-SRH state update failed');
-            if (generation !== this.generation) return;
-            this.failure = 'device.update_failed';
-            await this.setUnavailable(this.homey.__(this.failure)).catch(() => {});
-            this.homey.app.publishDevice(this);
-          });
-        };
-        this.unwatch = connection.watch(this.getData().serial, points, {
-          onStart: () => enqueue(async () => { this.state.connect(); await this.updateAvailability(); }),
-          onOffline: () => enqueue(async () => { this.state.disconnect(); await this.updateAvailability(); }),
-          onData: (topic, pv, flags) => enqueue(async () => {
-            const result = this.state.accept(topic, pv, flags);
-            if (!result) return;
-            for (const [capability, value] of Object.entries(this.state.capabilities())) {
-              if (generation !== this.generation) return;
-              if (this.getCapabilityValue(capability) !== value) await this.setCapabilityValue(capability, value);
-            }
-            if (generation !== this.generation) return;
-            await this.updateAvailability();
-            if (generation === this.generation && result.changed !== null) {
-              await this.driver.triggerStateChange(this, result.changed);
-            }
-          }),
-        });
-      } catch (error) {
-        this.failure = error.message.startsWith('errors.') ? error.message : 'errors.request';
-        await this.setUnavailable(this.homey.__(this.failure));
-        this.homey.app.publishDevice(this);
-      }
-    };
-    const result = this.lifecycle.then(restart);
-    this.lifecycle = result.catch(() => {});
-    return result;
-  }
-
-  async updateAvailability() {
-    this.failure = null;
-    const reason = this.state.availability();
-    if (reason) await this.setUnavailable(this.homey.__(reason, { code: this.state.value('ERROR_CODE') }));
-    else if (!this.getAvailable()) await this.setAvailable();
-  }
-
-  stopConnection() {
-    ++this.generation;
-    this.unwatch?.();
-    this.unwatch = null;
-    this.state?.disconnect();
-  }
-
-  describe() {
-    return {
-      id: this.getData().id, name: this.getName(), serial: this.getData().serial,
-      connectionId: this.getData().connectionId, available: this.getAvailable(),
-      revision: this.revision || 0,
-      reason: this.failure || this.state?.availability() || null,
-      errorCode: this.state?.value('ERROR_CODE') ?? null,
-      datapoints: this.state?.diagnostics() || [],
-    };
-  }
-
-  async onRenamed() {
-    this.homey.app.publishDevice(this);
-  }
-
-  async onDeleted() {
-    this.disposed = true;
-    this.stopConnection();
-    this.homey.app.devices.delete(this);
-    await this.updates;
-    await this.homey.api.realtime('srh_removed', this.getData().id);
-  }
-
-  async onUninit() {
-    this.disposed = true;
-    this.stopConnection();
-    this.homey.app.devices.delete(this);
-    await this.updates;
+  async onStateChange(state) {
+    await this.driver.triggerStateChange(this, state);
   }
 };

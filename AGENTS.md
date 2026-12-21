@@ -7,9 +7,9 @@ through CCU-Jack. The minimum Homey version is 12.2.0. Use CommonJS JavaScript,
 two-space indentation, single quotes and semicolons. Use Node.js 24+ for the
 current Homey CLI and keep app code compatible with the target Homey runtime.
 
-HmIP-SRH is implemented through CCU-Jack: discovery/pairing, MQTT state updates,
-native values, a complete datapoint view and six custom Flow cards. The other
-three device models remain placeholders. Do not implement additional models
+HmIP-SRH and HmIP-SLO are implemented through CCU-Jack: discovery/pairing, MQTT
+updates, native values and a complete datapoint view. SRH has six custom Flow cards;
+SLO has four illuminance-change triggers. The other two models remain placeholders. Do not implement additional models
 unless requested. README.md and docs/ARCHITECTURE.md describe current behavior.
 
 ## Source map
@@ -21,7 +21,9 @@ unless requested. README.md and docs/ARCHITECTURE.md describe current behavior.
   models use the shared placeholder classes.
 - `lib/driver.js`, `lib/device.js`: shared placeholder behavior.
 - `lib/ccu-jack/`: configuration, VEAP requests, shared MQTT connections.
-- `lib/srh-state.js`: validated HmIP-SRH state, health and conversions.
+- `lib/datapoint-state.js`: shared process-value validation, health and diagnostics.
+- `lib/{srh,slo}-state.js`: validated model state and conversions.
+- `lib/ccu-jack/{device,pair}.js`: shared device lifecycle and pairing handlers.
 - `app.js`, `api.js`: connection ownership and authenticated settings API.
 - `settings/`: connection editor and realtime datapoint view.
 - `test/`: synthetic protocol fixtures, Homey doubles, broker and UI tests.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Implement HmIP-SLO pairing, four illuminance readings, two-cell battery estimate,
+  voltage, low-battery alarm and signal through the shared CCU-Jack lifecycle.
+- Add four SLO illuminance-change Flow cards with startup/reconnect suppression,
+  measurement-status validation and tests for shared SRH/SLO connections.
+- Extend the English/Polish settings view and documentation to both supported models.
+
 - Implement HmIP-SRH discovery and pairing through configured CCU-Jack connections.
 - Receive validated MQTT updates with shared clients, reconnect/backoff and ordered
   capability/Flow updates, without polling or synthetic transitions.

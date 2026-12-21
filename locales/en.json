@@ -29,7 +29,8 @@
     "connection_missing": "Configure a CCU-Jack connection first.",
     "duplicate": "This sensor is already connected.",
     "in_use": "Remove the paired devices using this connection before deleting it.",
-    "request": "The request could not be completed."
+    "request": "The request could not be completed.",
+    "no_illumination": "The four illumination datapoints were not discovered. Remove and pair the device again."
   },
   "setup": {
     "title": "CCU-Jack connections",
@@ -51,12 +52,12 @@
     "save": "Test and save",
     "delete": "Delete connection",
     "confirm_delete": "Delete this CCU-Jack connection?",
-    "saved": "Connection saved. Found __count__ HmIP-SRH sensors. Add them through Homey’s Add Device screen."
+    "saved": "Connection saved. Found __count__ supported sensors. Add them through Homey’s Add Device screen."
   },
   "settings": {
-    "subtitle": "Live HmIP-SRH values and CCU-Jack connections",
-    "devices": "Window handle sensors",
-    "empty": "No paired HmIP-SRH sensors yet. Add a connection below, then add a HomeMatic HmIP-SRH device in Homey.",
+    "subtitle": "Live sensor values and CCU-Jack connections",
+    "devices": "Sensors",
+    "empty": "No paired sensors yet. Add a connection below, then add a HomeMatic HmIP-SRH or HmIP-SLO device in Homey.",
     "online": "Available",
     "datapoint": "Channel / value",
     "value": "Value",

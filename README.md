@@ -12,16 +12,18 @@ A local Homey SDK 3 app for HomeMatic IP sensors connected to a CCU3 running
 
 **HmIP-SRH is implemented:** discovery, pairing, live updates, native sensor values,
 a view of all discovered device datapoints, and six custom Flow cards.
-HmIP-SLO, HmIP-STHO-A and HmIP-SWDM-2 remain placeholders with pairing blocked.
+**HmIP-SLO is implemented:** discovery, pairing, four illuminance readings, battery,
+voltage, signal strength, a complete datapoint view and four custom Flow cards.
+HmIP-STHO-A and HmIP-SWDM-2 remain placeholders with pairing blocked.
 
 Device updates arrive through MQTT. REST is used for discovery and a current-value
 snapshot on connection/reconnection; there is no state polling or LAST_CHANGE
 system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack.
 
-## Connect and pair an HmIP-SRH
+## Connect and pair a sensor
 
 1. Install CCU-Jack on the CCU3 and pair the sensor with the CCU as usual.
-2. In Homey, choose **Add Device → HomeMatic → HmIP-SRH**.
+2. In Homey, choose **Add Device → HomeMatic → HmIP-SRH** or **HmIP-SLO**.
 3. Select a saved connection or add one using the CCU-Jack REST and MQTT URLs.
    Typical TLS endpoints are `https://ccu3.local:2122` and
    `mqtts://ccu3.local:8883`. Replace the host with your CCU3's reachable address.
@@ -32,7 +34,7 @@ system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack
 5. For CCU-Jack's generated certificates, paste its **CA certificate**
    (`cacert.pem`) into the CA field and use a host/IP covered by the server
    certificate. Certificate verification remains enabled. Do not paste a private key.
-6. Choose **Discover sensors**, select the discovered HmIP-SRH devices and add them.
+6. Choose **Discover sensors**, select the discovered devices for that model and add them.
 
 You can also configure connections first in **HomeMatic app settings**. Saving
 checks REST and MQTT access before storing the connection. HTTP on port 2121 and
@@ -48,7 +50,7 @@ and shared connections; changing an endpoint should point to the same CCU.
 
 ## Values and availability
 
-The Homey device view exposes these read-only sensor capabilities:
+The HmIP-SRH device view exposes these read-only sensor capabilities:
 
 | CCU datapoint | Homey value |
 | --- | --- |
@@ -62,7 +64,35 @@ Battery percentage is an estimate using the reference's 1.0–1.5 V range, not a
 percentage reported by the sensor. Missing optional readings are not filled with
 invented defaults.
 
-Open **HomeMatic app settings → Window handle sensors** to see **all discovered
+The HmIP-SLO device view exposes these read-only values. Existing luminance
+capability IDs are preserved; the measurements are illuminance in lux.
+
+| CCU datapoint | Homey capability |
+| --- | --- |
+| `CURRENT_ILLUMINATION` | `measure_luminance.current` |
+| `AVERAGE_ILLUMINATION` | `measure_luminance.average` |
+| `LOWEST_ILLUMINATION` | `measure_luminance.lowest` |
+| `HIGHEST_ILLUMINATION` | `measure_luminance.highest` |
+| `OPERATING_VOLTAGE` | `measure_voltage` and estimated `measure_battery` |
+| `LOW_BAT` | `alarm_battery`; constrains the battery estimate |
+| `RSSI_DEVICE` | `measure_signal_strength` in dBm |
+
+SLO battery percentage uses a **2.4–3.0 V** estimate for its two AA cells, mapping
+20–100% and clamping to 0–100%. Low battery caps it at 10%. This is an estimate,
+not a sensor-reported percentage. Zero lux is a valid reading.
+
+Discovered `*_ILLUMINATION_STATUS` and `OPERATING_VOLTAGE_STATUS` datapoints gate
+their matching readings: only status 0 (normal) is usable. Missing/uninitialized,
+unknown, overflow, invalid values and bad CCU-Jack process quality clear the affected
+SLO capability to unknown. Optional datapoints absent from metadata stay unknown.
+At least one valid illuminance reading plus all discovered health datapoints is
+required for availability; an unavailable current reading does not hide usable
+average/minimum/maximum values. Statistics come directly from the sensor; the app
+does not calculate its own averages or extrema. Some SLO firmware/configurations
+report statistics cyclically without updating the current reading; check actual
+values and notifications in CCU-Jack rather than assuming a reporting interval.
+
+Open **HomeMatic app settings → Sensors** to see **all discovered
 status datapoints**, including configuration/update flags, raw voltage status,
 reachability and error codes. Each row shows channel/name, value, unit, process
 status and the CCU-Jack timestamp. The page receives push updates and marks old
@@ -102,7 +132,14 @@ sensor only starts the Flow when that sensor changes. All windows must also be
 available: a sensor reporting an error or unreachable status prevents the all-closed
 condition from passing, even if its last-known handle position is Closed.
 
-Initial values and reconnect snapshots do not trigger the custom handle-change
+HmIP-SLO adds four device triggers: **Current/Average/Lowest/Highest illuminance
+changed**, each with an **Illuminance (lx)** numeric tag (`luminance`). A trigger
+requires a validated live value change from a valid baseline while available.
+Invalid readings, status recovery and repeated reports do not trigger these cards.
+Use Homey's standard numeric capability cards/tags for comparisons. Built-in
+capability Flow behavior, including initialization, remains controlled by Homey.
+
+Initial values and reconnect snapshots do not trigger the custom sensor-change
 cards. Repeated same-value reports do not generate physical transitions. Updates
 are applied in order before triggering Flows. Retained MQTT values restore the
 latest state; they are not an event history, so transitions during an outage cannot
@@ -153,10 +190,12 @@ app.json              Generated Homey manifest
 app.js / api.js       Shared connection ownership and authenticated app API
 assets/               Reused app icon and store images
 lib/ccu-jack/         Configuration, bounded VEAP requests and MQTT lifecycle
-lib/srh-state.js      Validated HmIP-SRH state and capability conversion
-lib/driver.js         Pairing placeholder for the other three models
-lib/device.js         Unavailable placeholder for the other three models
-drivers/HmIP-SRH/     Pairing UI, device lifecycle and custom Flow behavior
+lib/datapoint-state.js Shared process-value validation and health
+lib/{srh,slo}-state.js Model-specific capability conversion and change detection
+lib/ccu-jack/{device,pair}.js Shared device lifecycle and pairing handlers
+lib/driver.js         Pairing placeholder for the other two models
+lib/device.js         Unavailable placeholder for the other two models
+drivers/HmIP-{SRH,SLO}/ Pairing UI, model capabilities and custom Flow behavior
 settings/             Connection editor and live datapoint viewer
 locales/              English and Polish application messages
 test/                 Protocol, device, Flow and UI fixtures/tests
@@ -167,4 +206,4 @@ reference/            Supplied original project, unchanged and excluded
 See [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for implementation guidance. This app's
 ID is separate from `com.homematic.sensors`; existing pairings/Flows do not migrate
-automatically. The next increment can add another model using the shared transport.
+automatically.

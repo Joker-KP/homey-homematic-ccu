@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 const { points, values } = require('./fixtures/srh');
+const slo = require('./fixtures/slo');
 const { until } = require('./helpers');
 const locale = require('../locales/en.json');
 
@@ -80,29 +81,76 @@ test('settings render every datapoint safely, update from push events and keep s
   assert.equal(document.getElementById('empty').hidden, false);
 });
 
-test('pairing adds a connection then navigates to real device discovery', async t => {
-  const dom = new JSDOM(fs.readFileSync('drivers/HmIP-SRH/pair/connect.html', 'utf8'), { runScripts: 'outside-only' });
+for (const model of ['HmIP-SRH', 'HmIP-SLO']) {
+  test(`${model} pairing adds a connection then navigates to real device discovery`, async t => {
+    const dom = new JSDOM(fs.readFileSync(`drivers/${model}/pair/connect.html`, 'utf8'), { runScripts: 'outside-only' });
+    t.after(() => dom.window.close());
+    const calls = [];
+    dom.window.Homey = {
+      __: translate, setTitle() {},
+      async emit(name, data) {
+        calls.push({ name, data });
+        if (name === 'connections') return [];
+        if (name === 'save_connection') return { id: 'fixture-ccu', found: 1 };
+      },
+      async showView(view) { calls.push({ name: 'view', data: view }); },
+    };
+    vm.runInContext(fs.readFileSync(`drivers/${model}/pair/connect.js`, 'utf8'), dom.getInternalVMContext());
+    const { document } = dom.window;
+    await until(() => document.querySelectorAll('option').length === 1);
+    document.getElementById('restUrl').value = 'http://fixture:2121';
+    document.getElementById('mqttUrl').value = 'mqtt://fixture:1883';
+    document.getElementById('username').value = 'fixture-user';
+    document.getElementById('password').value = 'fixture-password';
+    document.getElementById('connection-form').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+    await until(() => calls.some(call => call.name === 'view'));
+    assert.equal(calls.find(call => call.name === 'view').data, 'list_devices');
+    assert.equal(calls.find(call => call.name === 'select_connection').data, 'fixture-ccu');
+    assert.equal(document.getElementById('password').value, '');
+  });
+}
+
+test('settings display mixed SRH/SLO datapoints and update or remove each sensor independently', async t => {
+  const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
   t.after(() => dom.window.close());
-  const calls = [];
-  dom.window.Homey = {
-    __: translate, setTitle() {},
-    async emit(name, data) {
-      calls.push({ name, data });
-      if (name === 'connections') return [];
-      if (name === 'save_connection') return { id: 'fixture-ccu', found: 1 };
-    },
-    async showView(view) { calls.push({ name: 'view', data: view }); },
+  const events = new Map();
+  const devices = [
+    { id: 'handle', model: 'HmIP-SRH', serial: 'TESTSRH001', name: 'Window', available: true,
+      datapoints: points.map(point => ({ ...point, pv: values[point.topic], current: true })) },
+    { id: 'light', model: 'HmIP-SLO', serial: slo.serial, name: '<b>Garden</b>', available: true,
+      datapoints: slo.points.map(point => ({ ...point, pv: slo.values[point.topic], current: true })) },
+  ];
+  const homey = {
+    __: translate, ready() {}, on: (name, callback) => events.set(name, callback),
+    api(method, path, body, callback) { callback(null, path === '/devices' ? devices : []); },
+    confirm() {},
   };
-  vm.runInContext(fs.readFileSync('drivers/HmIP-SRH/pair/connect.js', 'utf8'), dom.getInternalVMContext());
+  vm.runInContext(fs.readFileSync('settings/settings.js', 'utf8'), dom.getInternalVMContext());
+  dom.window.onHomeyReady(homey);
   const { document } = dom.window;
-  await until(() => document.querySelectorAll('option').length === 1);
-  document.getElementById('restUrl').value = 'http://fixture:2121';
-  document.getElementById('mqttUrl').value = 'mqtt://fixture:1883';
-  document.getElementById('username').value = 'fixture-user';
-  document.getElementById('password').value = 'fixture-password';
-  document.getElementById('connection-form').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
-  await until(() => calls.some(call => call.name === 'view'));
-  assert.equal(calls.find(call => call.name === 'view').data, 'list_devices');
-  assert.equal(calls.find(call => call.name === 'select_connection').data, 'fixture-ccu');
-  assert.equal(document.getElementById('password').value, '');
+  await until(() => document.querySelectorAll('article').length === 2);
+  const light = document.querySelector('[data-id="light"]');
+  assert.equal(light.querySelector('h3').textContent, '<b>Garden</b>');
+  assert.equal(light.querySelectorAll('b').length, 0);
+  assert.equal(light.querySelectorAll('tbody tr').length, slo.points.length);
+  assert.match(light.textContent, /DECISION_VALUE/);
+  assert.match(light.textContent, /CURRENT_ILLUMINATION_STATUS/);
+  const updated = structuredClone(devices[1]);
+  updated.revision = 2;
+  updated.datapoints.find(point => point.id === 'AVERAGE_ILLUMINATION').pv = { v: 300.5, ts: 2000, s: 0 };
+  events.get('srh_device')(updated);
+  const row = [...light.querySelectorAll('tbody tr')].find(row => row.cells[0].textContent === '3/AVERAGE_ILLUMINATION');
+  assert.equal(row.cells[1].textContent, '300.5');
+  updated.revision = 3;
+  updated.available = false;
+  updated.reason = 'device.bridge_offline';
+  for (const point of updated.datapoints) point.current = false;
+  events.get('srh_device')(updated);
+  assert.equal(light.querySelectorAll('tbody .stale').length, slo.points.length);
+  assert.match(light.querySelector('p').textContent, /CCU-Jack is offline/);
+  events.get('srh_removed')('light');
+  assert.equal(document.querySelectorAll('article').length, 1);
+  assert.equal(document.getElementById('empty').hidden, true);
+  events.get('srh_removed')('handle');
+  assert.equal(document.getElementById('empty').hidden, false);
 });

@@ -1,11 +1,11 @@
 # CCU-Jack integration
 
-HmIP-SRH is implemented. The other three model drivers remain placeholders.
+HmIP-SRH and HmIP-SLO are implemented. The other two model drivers remain placeholders.
 
 ## Data path
 
 ```text
-HmIP-SRH -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
+HmIP-SRH/SLO -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
                                      -> per-device update queue
                                      -> native capabilities -> custom Flows
                                      -> live app settings value table
@@ -13,7 +13,7 @@ HmIP-SRH -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
 Pairing/reconnection -> VEAP REST -> inventory / metadata / initial snapshot
 ```
 
-`lib/ccu-jack/veap.js` uses CCU-Jack 2.4+'s `~query` service to find HmIP-SRH
+`lib/ccu-jack/veap.js` uses CCU-Jack 2.4+'s `~query` service to find HmIP-SRH and HmIP-SLO
 inventory and datapoint metadata. Discovered `mqttStatusTopic` values determine
 subscriptions; channel numbers are not assumed. Pairing stores metadata and a
 stable saved-connection ID plus sensor serial, without credentials.
@@ -32,20 +32,22 @@ queued messages belonging to a replaced or deleted device connection.
 
 ## State and events
 
-`lib/srh-state.js` validates process values, numeric timestamps, status, Boolean
-and numeric types, and the handle enum. It tracks status per datapoint and rejects
+`lib/datapoint-state.js` validates process values, numeric timestamps, quality,
+Boolean and numeric types, and shares health, epoch and diagnostics handling.
+`lib/srh-state.js` validates the handle enum; `lib/slo-state.js` validates four
+nonnegative finite illuminance readings, voltage and status enums. It tracks status per datapoint and rejects
 older reports within an epoch. Same-timestamp live transitions remain meaningful;
 MQTT duplicate packets and same-value reports do not invent changes. A delayed
 REST snapshot cannot overwrite equally new or newer MQTT values.
 
 Retained values and REST snapshots establish state without custom change Flows.
-The first live handle report without a baseline also establishes state. Only a
-later live transition while the device is available can trigger a custom card.
+The first live report for each measurement without a valid baseline also establishes state. Only a
+later live transition while the device is available can trigger a custom card. SLO status changes/recovery do not trigger measurement cards.
 On reconnect, old capabilities remain last-known values until fresh initialization;
 the diagnostics page marks stale rows. No missed transitions are synthesized.
 
-The Homey device serializes capability writes, availability changes and Flow
-triggers. Both custom triggers see the updated state. Standard capability cards
+`lib/ccu-jack/device.js` shares the lifecycle for both models and serializes capability writes, availability changes and Flow
+triggers. Custom triggers see the updated state and availability. Standard capability cards
 are controlled by Homey and have Homey's own initialization semantics.
 
 Explicit `UNREACH` and `ERROR_CODE` faults remain distinct from MQTT connectivity
@@ -58,12 +60,25 @@ status message as well.
 
 ## UI and configuration
 
-Native read-only capabilities show handle position, estimated battery, low battery,
-voltage, device RSSI and tamper. App settings show every discovered status
+Native read-only capabilities show handle position or four illuminance values,
+estimated battery, low battery, voltage and device RSSI; SRH also shows tamper.
+SLO retains all four `measure_luminance.*` IDs and uses the reference two-AA-cell
+2.4–3.0 V battery estimate, rather than SRH's one-cell range. Discovered measurement
+status flags must be normal (0); unknown/overflow and invalid process values clear
+the corresponding SLO capability to null. A status is matched to its measurement's
+channel. At least one valid illuminance reading is required for SLO availability,
+so firmware that leaves current illumination unknown can still expose statistics.
+Absent optional health/status metadata does not block operation. No statistics
+are calculated locally. App settings show every discovered status
 datapoint, including `RSSI_PEER` for reference. Device initialization removes the former
 `measure_signal_strength.ccu` capability from existing paired sensors.
+Pairing uses `lib/ccu-jack/pair.js` with an explicit model filter and required
+measurement IDs, so the two drivers cannot pair each other's devices. Both have
+the same connection editor view. Connection checks count both supported models.
+
 The browser gets one snapshot via the authenticated app API and subsequent values
-through Homey realtime events, without polling. Values/names are rendered as text.
+through Homey realtime events, without polling. The legacy `srh_device` and
+`srh_removed` event names serve both models; diagnostics include the model ID. Values/names are rendered as text.
 
 Saved CCU configurations use random persistent IDs. Secrets reside only in app
 settings and are redacted from configuration API responses and pairing results.
@@ -87,8 +102,17 @@ Unlike the reference's vacuous empty-set result, all-windows conditions require
 at least one device. State conditions require availability to avoid using stale
 values from offline devices.
 
+SLO adds device triggers `HmIP-SLO-{current,average,lowest,highest}-changed` with a
+numeric `luminance` tag in lux. Only live measurement changes from valid baselines
+while available trigger these cards; initial values, retained reports, snapshots,
+status recovery and duplicates do not. Standard capability cards are managed by
+Homey and do not share these custom initialization guarantees.
+
 ## Sources and next models
 
+- [HmIP-SLO manufacturer datasheet](https://homematic-ip.com/sites/default/files/downloads/hmip-slo-151566a0-datasheet.pdf)
+- [SLO datapoint and status examples](https://forum.fhem.de/index.php?topic=107077.330)
+- [SLO current reading firmware report](https://github.com/OpenCCU/OpenCCU/issues/3453)
 - [CCU-Jack MQTT](https://github.com/mdzio/ccu-jack/wiki/MQTT-Server)
 - [VEAP services](https://github.com/mdzio/ccu-jack/wiki/VEAP-Dienste)
 - [CCU-Jack device metadata source](https://github.com/mdzio/ccu-jack/blob/master/vmodel/device.go)

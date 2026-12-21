@@ -1,7 +1,7 @@
 'use strict';
 
 const Homey = require('homey');
-const VeapClient = require('../../lib/ccu-jack/veap');
+const pair = require('../../lib/ccu-jack/pair');
 
 module.exports = class SrhDriver extends Homey.Driver {
   async onInit() {
@@ -26,41 +26,7 @@ module.exports = class SrhDriver extends Homey.Driver {
   }
 
   async onPair(session) {
-    let connectionId;
-    session.setHandler('connections', async () => this.homey.app.listConnections()
-      .map(({ id, name }) => ({ id, name })));
-    session.setHandler('save_connection', async config => {
-      try { return await this.homey.app.saveConnection(config); }
-      catch (error) {
-        throw new Error(this.homey.__(error.message.startsWith('errors.') ? error.message : 'errors.request'), { cause: error });
-      }
-    });
-    session.setHandler('select_connection', async id => {
-      this.homey.app.getConfig(id);
-      connectionId = id;
-    });
-    session.setHandler('list_devices', async () => {
-      try {
-        const client = new VeapClient(this.homey.app.getConfig(connectionId));
-        const inventory = await client.discover();
-        const existing = new Set(this.getDevices().map(device => device.getData().id));
-        const devices = [];
-        for (const item of inventory) {
-          const id = `${connectionId}:${item.serial}`;
-          if (existing.has(id)) continue;
-          const points = await client.datapoints(item.serial);
-          if (!points.some(point => point.id === 'STATE')) continue;
-          devices.push({
-            name: item.name,
-            data: { id, connectionId, serial: item.serial },
-            store: { points },
-          });
-        }
-        return devices;
-      } catch (error) {
-        throw new Error(this.homey.__(error.message.startsWith('errors.') ? error.message : 'errors.request'), { cause: error });
-      }
-    });
+    return pair.call(this, session, 'HmIP-SRH', ['STATE']);
   }
 
   async triggerStateChange(device, state) {

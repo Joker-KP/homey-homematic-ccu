@@ -8,13 +8,19 @@ const JackConnection = require('../lib/ccu-jack/connection');
 const { SrhState } = require('../lib/srh-state');
 const { points, serial, topic, values } = require('./fixtures/srh');
 const { fixtures, until } = require('./helpers');
+const slo = require('./fixtures/slo');
 
-test('discover only HmIP-SRH, derive subscription topics from metadata and read a bounded snapshot', async t => {
+test('discover supported models, filter each driver, derive topics and read a bounded snapshot', async t => {
   const { config, requests } = await fixtures(t);
   config.username = 'fixture-user';
   config.password = 'fixture-password';
   const client = new VeapClient(config);
-  assert.deepEqual(await client.discover(), [{ serial, name: 'Test window' }]);
+  assert.deepEqual(await client.discover(), [
+    { serial, name: 'Test window' }, { serial: slo.serial, name: 'Test light sensor' },
+  ]);
+  assert.deepEqual(await client.discover('HmIP-SRH'), [{ serial, name: 'Test window' }]);
+  assert.deepEqual(await client.discover('HmIP-SLO'), [{ serial: slo.serial, name: 'Test light sensor' }]);
+  assert.deepEqual(await client.datapoints(slo.serial), slo.points);
   assert.deepEqual(await client.datapoints(serial), points);
   assert.equal((await client.snapshot(points)).length, points.length);
   assert.equal(requests.every(request => request.auth === `Basic ${Buffer.from('fixture-user:fixture-password').toString('base64')}`), true);

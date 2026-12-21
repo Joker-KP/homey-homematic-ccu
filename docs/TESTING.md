@@ -20,7 +20,11 @@ Coverage includes discovery filtering and duplicate pairing, metadata-driven
 subscriptions, authentication errors, bounded HTTP operations, retained startup
 values, rapid state transitions, duplicate/stale/invalid messages, faults,
 reconnect/resubscription, shared client ownership, shutdown, capability/Flow order,
-aggregate conditions, secret redaction, and connection edits.
+aggregate conditions, secret redaction, and connection edits. SLO coverage includes
+all four lux mappings, zero/fractional readings, status/quality gating, missing
+optional datapoints, two-AA battery conversion, all four change triggers, arbitrary
+channels and mixed-model client ownership. DOM tests cover pairing for both models
+and independent realtime updates/removal in a mixed-model settings view.
 
 The two-sensor Flow regression checks app-wide trigger evaluation as each open
 sensor closes: any-closed passes after the first, and all-closed after the last.
@@ -38,16 +42,21 @@ been performed in this workspace.
 
 1. Install the app with Homey CLI and save working CCU-Jack REST/MQTT endpoints.
 2. Check authentication and certificate trust, then discover and pair at least
-   two HmIP-SRH sensors. Confirm other model types and existing pairings are excluded.
+   two HmIP-SRH sensors and one HmIP-SLO. Confirm each driver's discovery excludes
+   other model types, incomplete metadata and existing pairings.
 3. Compare native values and every datapoint row with the CCU-Jack navigator.
-   Confirm the actual channel mapping, handle enum and RSSI encodings.
+   Confirm the actual channel mapping, handle enum, all four illuminance values,
+   measurement statuses, two-cell voltage and RSSI encodings. Confirm SLO reporting
+   cadence and whether current illumination updates on the selected firmware.
 4. Move each handle closed → tilted → open and back, including quick changes.
    Verify one custom trigger per received live transition, with conditions seeing
-   the new value and tags identifying the correct device.
+   the new value and tags identifying the correct device. Vary light on the SLO,
+   checking the four custom change cards and numeric tags against CCU-Jack.
+   Check Homey's built-in comparison cards and null/unknown rendering separately.
 5. Confirm low battery, tamper, device reachability and explicit error reporting
    using safe device/CCU facilities. Verify availability recovery.
 6. Restart the app and interrupt/restore CCU-Jack. Confirm unavailable reasons,
-   subscription recovery and no custom handle-change triggers for restored state.
+   subscription recovery and no custom sensor-change triggers for restored state.
 7. Change connection settings, restart Homey, rename/delete devices and check that
    clients/listeners are released. Delete a connection after removing its devices.
 8. Check the app settings value view on Homey mobile/web for live updates and safe

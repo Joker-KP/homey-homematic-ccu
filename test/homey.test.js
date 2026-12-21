@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { fixtures, until } = require('./helpers');
 const { points, serial, values, topic } = require('./fixtures/srh');
+const slo = require('./fixtures/slo');
 
 class MockDevice {
   constructor(homey, driver, data, store) {
@@ -38,7 +39,7 @@ class MockDriver {
 }
 
 const originalLoad = Module._load;
-let App, Driver, Device;
+let App, Driver, Device, SloDriver, SloDevice;
 try {
   Module._load = function (id, ...args) {
     if (id === 'homey') return { App: class { log() {} error() {} }, Driver: MockDriver, Device: MockDevice };
@@ -47,17 +48,20 @@ try {
   App = require('../app');
   Driver = require('../drivers/HmIP-SRH/driver');
   Device = require('../drivers/HmIP-SRH/device');
+  SloDriver = require('../drivers/HmIP-SLO/driver');
+  SloDevice = require('../drivers/HmIP-SLO/device');
 } finally { Module._load = originalLoad; }
 
-async function setup(t) {
-  const fixture = await fixtures(t);
+async function setup(t, DriverClass = Driver, fixtureOptions) {
+  const fixture = await fixtures(t, fixtureOptions);
   const settings = new Map([['ccu_jack_connections', [{ ...fixture.config, id: 'fixture-ccu' }]]]);
   const listeners = new Map();
   const triggers = [];
+  const events = [];
   const homey = {
     __: key => key,
     settings: { get: key => settings.get(key), set: (key, value) => settings.set(key, value) },
-    api: { realtime: async () => {} },
+    api: { realtime: async (name, data) => events.push({ name, data }) },
     flow: {},
   };
   for (const method of ['getDeviceTriggerCard', 'getTriggerCard', 'getConditionCard']) {
@@ -68,6 +72,11 @@ async function setup(t) {
           assert.equal(args[0].getCapabilityValue('homematic_rhs_state'), args[2].state);
           assert.equal(args[0].getAvailable(), true);
         }
+        if (id.startsWith('HmIP-SLO-')) {
+          const metric = id.slice('HmIP-SLO-'.length, -'-changed'.length);
+          assert.equal(args[0].getCapabilityValue(`measure_luminance.${metric}`), args[1].luminance);
+          assert.equal(args[0].getAvailable(), true);
+        }
         triggers.push({ id, args });
       },
     });
@@ -76,12 +85,12 @@ async function setup(t) {
   app.homey = homey;
   homey.app = app;
   await app.onInit();
-  const driver = new Driver();
+  const driver = new DriverClass();
   driver.homey = homey;
   driver.devices = [];
   await driver.onInit();
   t.after(() => app.onUninit());
-  return { ...fixture, app, driver, homey, triggers, listeners };
+  return { ...fixture, app, driver, homey, triggers, listeners, events };
 }
 
 test('pairing discovers only unpaired HmIP-SRH and stores metadata without credentials', async t => {
@@ -287,6 +296,174 @@ test('deleting during a pending capability write cannot trigger Flows or restart
     await write(capability, value);
   };
   await env.publish(topic('STATE'), { v: 2, ts: 2000, s: 0 });
+  await until(() => release);
+  const deletion = device.onDeleted();
+  release();
+  await deletion;
+  await device.restartConnection();
+  assert.deepEqual(env.triggers, []);
+  assert.equal(env.app.devices.size, 0);
+  assert.equal(env.app.connections.get('fixture-ccu').closed, true);
+});
+
+test('SLO pairing selects only unpaired light sensors, requires all four measurements and stores no credentials', async t => {
+  const { driver, requests } = await setup(t, SloDriver);
+  const handlers = new Map();
+  await driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
+  await assert.rejects(handlers.get('list_devices')(), /errors.connection_missing/);
+  assert.deepEqual(await handlers.get('connections')(), [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
+  await handlers.get('select_connection')('fixture-ccu');
+  const result = await handlers.get('list_devices')();
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'Test light sensor');
+  assert.deepEqual(result[0].data,
+    { id: `fixture-ccu:${slo.serial}`, connectionId: 'fixture-ccu', serial: slo.serial });
+  assert.deepEqual(result[0].store.points, slo.points);
+  assert.equal(requests.some(request => request.url.includes(serial)), false);
+  assert.equal(/password|username|mqttUrl|restUrl/.test(JSON.stringify(result)), false);
+  driver.devices = [{ getData: () => result[0].data }];
+  assert.deepEqual(await handlers.get('list_devices')(), []);
+
+  const incomplete = await setup(t, SloDriver, { handler: (req, res) => {
+    const mask = new URL(req.url, 'http://fixture').searchParams.get('~path');
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(mask === '/device/*'
+      ? [{ '~path': `/device/${slo.serial}`, type: 'HmIP-SLO' }]
+      : slo.metadata.filter(point => point.id !== 'HIGHEST_ILLUMINATION')));
+  } });
+  const otherHandlers = new Map();
+  await incomplete.driver.onPair({ setHandler: (name, handler) => otherHandlers.set(name, handler) });
+  await otherHandlers.get('select_connection')('fixture-ccu');
+  assert.deepEqual(await otherHandlers.get('list_devices')(), []);
+});
+
+async function addSlo(env) {
+  const device = new SloDevice(env.homey, env.driver,
+    { id: `fixture-ccu:${slo.serial}`, serial: slo.serial, connectionId: 'fixture-ccu' }, { points: slo.points });
+  env.driver.devices = [device];
+  await device.onInit();
+  await until(() => device.getAvailable());
+  await device.updates;
+  return device;
+}
+
+test('SLO MQTT updates all four capabilities before their Flow cards; duplicates, invalid readings and recovery do not trigger', async t => {
+  const env = await setup(t, SloDriver);
+  for (const [topic, pv] of Object.entries(slo.values)) await env.publish(topic, pv);
+  const device = await addSlo(env);
+  assert.deepEqual(env.triggers, []);
+  assert.equal(device.getCapabilityValue('measure_luminance.current'), 0);
+  assert.equal(device.getCapabilityValue('measure_battery'), 80);
+  assert.equal(device.describe().model, 'HmIP-SLO');
+  assert.equal(device.describe().datapoints.length, slo.points.length);
+  for (const [id, metric] of Object.entries(require('../lib/slo-state').ILLUMINATION)) {
+    await env.publish(slo.topic(id), { v: 300.5, ts: 2000, s: 0 });
+    await until(() => env.triggers.some(trigger => trigger.id === `HmIP-SLO-${metric}-changed`));
+    await env.publish(slo.topic(id), { v: 300.5, ts: 2001, s: 0 });
+  }
+  await until(() => device.state.value('HIGHEST_ILLUMINATION') === 300.5);
+  await device.updates;
+  assert.equal(env.triggers.length, 4);
+  await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 'bad', ts: 3000, s: 0 });
+  await until(() => device.getCapabilityValue('measure_luminance.current') === null);
+  assert.equal(device.getAvailable(), true);
+  await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 400, ts: 3001, s: 0 });
+  await until(() => device.getCapabilityValue('measure_luminance.current') === 400);
+  assert.equal(env.triggers.length, 4);
+  await env.publish(slo.topic('CURRENT_ILLUMINATION_STATUS'), { v: 2, ts: 4000, s: 0 });
+  await until(() => device.getCapabilityValue('measure_luminance.current') === null);
+  await env.publish(slo.topic('CURRENT_ILLUMINATION_STATUS'), { v: 0, ts: 4001, s: 0 });
+  await until(() => device.getCapabilityValue('measure_luminance.current') === 400);
+  assert.equal(env.triggers.length, 4);
+  await env.publish(slo.topic('UNREACH'), { v: true, ts: 5000, s: 0 });
+  await until(() => !device.getAvailable());
+  assert.equal(device.describe().reason, 'device.unreachable');
+  await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 500, ts: 5000, s: 0 });
+  await until(() => device.getCapabilityValue('measure_luminance.current') === 500);
+  assert.equal(env.triggers.length, 4);
+  await env.publish(slo.topic('ERROR_CODE'), { v: 7, ts: 5000, s: 0 });
+  await env.publish(slo.topic('UNREACH'), { v: false, ts: 5001, s: 0 });
+  await until(() => device.describe().reason === 'device.fault');
+  assert.equal(device.describe().errorCode, 7);
+  await env.publish(slo.topic('ERROR_CODE'), { v: 0, ts: 5001, s: 0 });
+  await until(() => device.getAvailable());
+  assert.equal(env.triggers.length, 4);
+  assert.ok(env.events.some(event => event.name === 'srh_device' && event.data.model === 'HmIP-SLO'));
+  await device.onDeleted();
+  assert.ok(env.events.some(event => event.name === 'srh_removed' && event.data === device.getData().id));
+});
+
+test('SLO reconnects after a real broker outage without replaying changes and shares the client with SRH', async t => {
+  const env = await setup(t, SloDriver);
+  for (const [topic, pv] of Object.entries({ ...values, ...slo.values })) await env.publish(topic, pv);
+  const light = await addSlo(env);
+  const handleDriver = new Driver();
+  handleDriver.homey = env.homey;
+  handleDriver.devices = [];
+  await handleDriver.onInit();
+  const handle = new Device(env.homey, handleDriver,
+    { id: `fixture-ccu:${serial}`, serial, connectionId: 'fixture-ccu' }, { points });
+  handleDriver.devices = [handle];
+  await handle.onInit();
+  await until(() => handle.getAvailable());
+  const connection = env.app.connections.get('fixture-ccu');
+  assert.equal(connection.watchers.size, 2);
+  assert.equal(Object.keys(env.broker.clients).length, 1);
+  connection.retryMin = connection.delay = 30;
+  connection.retryMax = 60;
+  for (const client of Object.values(env.broker.clients)) client.close();
+  await until(() => !light.getAvailable() && !handle.getAvailable());
+  assert.equal(light.describe().reason, 'device.bridge_offline');
+  assert.equal(light.describe().datapoints.every(point => !point.current), true);
+  await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 1000, ts: 3000, s: 0 });
+  await until(() => light.getAvailable() && handle.getAvailable()
+    && light.getCapabilityValue('measure_luminance.current') === 1000);
+  await Promise.all([light.updates, handle.updates]);
+  assert.deepEqual(env.triggers, []);
+  await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 1001, ts: 4000, s: 0 });
+  await until(() => env.triggers.length === 1);
+  assert.equal(env.triggers[0].id, 'HmIP-SLO-current-changed');
+  await light.onDeleted();
+  assert.equal(connection.closed, false);
+  assert.equal(connection.watchers.size, 1);
+  await env.publish(topic('STATE'), { v: 2, ts: 5000, s: 0 });
+  await until(() => env.triggers.length === 3);
+  await handle.onDeleted();
+  assert.equal(connection.closed, true);
+  assert.equal(connection.retryTimer, null);
+});
+
+test('SLO connection edits, rename and shutdown preserve identity, publish diagnostics and dispose of clients', async t => {
+  const env = await setup(t, SloDriver);
+  const device = await addSlo(env);
+  const data = { ...device.getData() };
+  await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
+  await until(() => device.getAvailable());
+  await device.updates;
+  assert.deepEqual(device.getData(), data);
+  assert.deepEqual(env.triggers, []);
+  const events = env.events.length;
+  await device.onRenamed();
+  assert.equal(env.events.length, events + 1);
+  await assert.rejects(env.app.deleteConnection('fixture-ccu'), /errors.in_use/);
+  const connection = env.app.connections.get('fixture-ccu');
+  await device.onUninit();
+  assert.equal(env.app.devices.size, 0);
+  assert.equal(connection.closed, true);
+  assert.equal(connection.watchers.size, 0);
+  await env.app.deleteConnection('fixture-ccu');
+});
+
+test('deleting SLO during a pending measurement write cannot trigger a Flow or restart its connection', async t => {
+  const env = await setup(t, SloDriver);
+  const device = await addSlo(env);
+  let release;
+  const write = device.setCapabilityValue.bind(device);
+  device.setCapabilityValue = async (capability, value) => {
+    if (capability === 'measure_luminance.current') await new Promise(resolve => { release = resolve; });
+    await write(capability, value);
+  };
+  await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 2, ts: 2000, s: 0 });
   await until(() => release);
   const deletion = device.onDeleted();
   release();

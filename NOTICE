@@ -36,3 +36,10 @@ reference Flow identifiers/definitions with corrected wording and additional tag
 The reference voltage-based battery estimate and RSSI normalization are adapted
 for validated CCU-Jack process values. MQTT.js and development dependencies carry
 their own licenses in their distributed packages.
+
+Subsequent HmIP-SLO implementation (2026-12-21):
+Added MQTT/VEAP pairing, four illuminance measurements, status-aware conversion,
+four custom change Flow cards and model-specific fixtures. Shared pairing, device
+lifecycle and process-value validation with HmIP-SRH. Adapted the reference
+HmIP-SLO datapoint mappings and 2.4–3.0 V two-cell battery estimate. Extended the
+English/Polish diagnostic view and documentation to both implemented models.

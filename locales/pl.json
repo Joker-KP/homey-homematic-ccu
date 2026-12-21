@@ -29,7 +29,8 @@
     "connection_missing": "Najpierw skonfiguruj połączenie z CCU-Jack.",
     "duplicate": "Ten czujnik jest już połączony.",
     "in_use": "Przed usunięciem połączenia usuń korzystające z niego sparowane urządzenia.",
-    "request": "Nie można wykonać żądania."
+    "request": "Nie można wykonać żądania.",
+    "no_illumination": "Nie wykryto czterech punktów natężenia oświetlenia. Usuń urządzenie i sparuj je ponownie."
   },
   "setup": {
     "title": "Połączenia CCU-Jack",
@@ -51,12 +52,12 @@
     "save": "Sprawdź i zapisz",
     "delete": "Usuń połączenie",
     "confirm_delete": "Usunąć to połączenie CCU-Jack?",
-    "saved": "Połączenie zapisane. Znaleziono __count__ czujników HmIP-SRH. Dodaj je przez ekran dodawania urządzeń Homey."
+    "saved": "Połączenie zapisane. Znaleziono __count__ obsługiwanych czujników. Dodaj je przez ekran dodawania urządzeń Homey."
   },
   "settings": {
-    "subtitle": "Wartości HmIP-SRH na żywo i połączenia CCU-Jack",
-    "devices": "Czujniki klamek okiennych",
-    "empty": "Brak sparowanych czujników HmIP-SRH. Dodaj połączenie poniżej, a następnie urządzenie HomeMatic HmIP-SRH w Homey.",
+    "subtitle": "Wartości czujników na żywo i połączenia CCU-Jack",
+    "devices": "Czujniki",
+    "empty": "Brak sparowanych czujników. Dodaj połączenie poniżej, a następnie urządzenie HomeMatic HmIP-SRH lub HmIP-SLO w Homey.",
     "online": "Dostępny",
     "datapoint": "Kanał / wartość",
     "value": "Wartość",

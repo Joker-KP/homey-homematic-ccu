@@ -1,0 +1,72 @@
+{
+  "triggers": [
+    {
+      "id": "HmIP-SLO-current-changed",
+      "title": {
+        "en": "Current illuminance changed",
+        "pl": "Zmiana natężenia oświetlenia"
+      },
+      "tokens": [
+        {
+          "name": "luminance",
+          "type": "number",
+          "title": {
+            "en": "Illuminance (lx)",
+            "pl": "Oświetlenie (lx)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "HmIP-SLO-average-changed",
+      "title": {
+        "en": "Average illuminance changed",
+        "pl": "Zmiana średniego oświetlenia"
+      },
+      "tokens": [
+        {
+          "name": "luminance",
+          "type": "number",
+          "title": {
+            "en": "Illuminance (lx)",
+            "pl": "Oświetlenie (lx)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "HmIP-SLO-lowest-changed",
+      "title": {
+        "en": "Lowest illuminance changed",
+        "pl": "Zmiana najniższego oświetlenia"
+      },
+      "tokens": [
+        {
+          "name": "luminance",
+          "type": "number",
+          "title": {
+            "en": "Illuminance (lx)",
+            "pl": "Oświetlenie (lx)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "HmIP-SLO-highest-changed",
+      "title": {
+        "en": "Highest illuminance changed",
+        "pl": "Zmiana najwyższego oświetlenia"
+      },
+      "tokens": [
+        {
+          "name": "luminance",
+          "type": "number",
+          "title": {
+            "en": "Illuminance (lx)",
+            "pl": "Oświetlenie (lx)"
+          }
+        }
+      ]
+    }
+  ]
+}

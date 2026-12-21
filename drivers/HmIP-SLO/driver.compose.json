@@ -10,26 +10,55 @@
     "measure_luminance.lowest",
     "measure_luminance.highest",
     "measure_battery",
-    "measure_signal_strength"
+    "measure_signal_strength",
+    "alarm_battery",
+    "measure_voltage"
   ],
   "capabilitiesOptions": {
     "measure_luminance.average": {
       "title": {
         "en": "Average luminance",
         "pl": "Luminancja (średnia)"
-      }
+      },
+      "decimals": 2
     },
     "measure_luminance.lowest": {
       "title": {
         "en": "Lowest luminance",
         "pl": "Luminancja (min)"
-      }
+      },
+      "decimals": 2
     },
     "measure_luminance.highest": {
       "title": {
         "en": "Highest luminance",
         "pl": "Luminancja (max)"
+      },
+      "decimals": 2
+    },
+    "measure_luminance.current": {
+      "title": {
+        "en": "Luminance",
+        "pl": "Luminancja"
+      },
+      "decimals": 2
+    },
+    "measure_battery": {
+      "title": {
+        "en": "Battery",
+        "pl": "Bateria"
       }
+    },
+    "measure_signal_strength": {
+      "title": {
+        "en": "Signal strength",
+        "pl": "Siła sygnału"
+      },
+      "units": {
+        "en": "dBm",
+        "pl": "dBm"
+      },
+      "decimals": 0
     }
   },
   "platforms": [
@@ -51,6 +80,12 @@
   },
   "pair": [
     {
+      "id": "connect",
+      "navigation": {
+        "next": "list_devices"
+      }
+    },
+    {
       "id": "list_devices",
       "template": "list_devices",
       "navigation": {
@@ -61,5 +96,11 @@
       "id": "add_devices",
       "template": "add_devices"
     }
-  ]
+  ],
+  "uiComponents": {
+    "summary": [
+      "measure_luminance.current",
+      "measure_battery"
+    ]
+  }
 }
