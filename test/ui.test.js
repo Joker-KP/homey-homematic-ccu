@@ -8,6 +8,7 @@ const { JSDOM } = require('jsdom');
 const { points, values } = require('./fixtures/srh');
 const slo = require('./fixtures/slo');
 const stho = require('./fixtures/stho');
+const swdm = require('./fixtures/swdm');
 const { until } = require('./helpers');
 const locale = require('../locales/en.json');
 
@@ -82,7 +83,7 @@ test('settings render every datapoint safely, update from push events and keep s
   assert.equal(document.getElementById('empty').hidden, false);
 });
 
-for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A']) {
+for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2']) {
   test(`${model} pairing adds a connection then navigates to real device discovery`, async t => {
     const dom = new JSDOM(fs.readFileSync(`drivers/${model}/pair/connect.html`, 'utf8'), { runScripts: 'outside-only' });
     t.after(() => dom.window.close());
@@ -111,7 +112,7 @@ for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A']) {
   });
 }
 
-test('settings display mixed SRH/SLO/STHO datapoints and update or remove each sensor independently', async t => {
+test('settings display all four models and contact transitions and update or remove each sensor independently', async t => {
   const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
   t.after(() => dom.window.close());
   const events = new Map();
@@ -122,6 +123,8 @@ test('settings display mixed SRH/SLO/STHO datapoints and update or remove each s
       datapoints: slo.points.map(point => ({ ...point, pv: slo.values[point.topic], current: true })) },
     { id: 'climate', model: 'HmIP-STHO-A', serial: stho.serial, name: 'Outdoor', available: true,
       datapoints: stho.points.map(point => ({ ...point, pv: stho.values[point.topic], current: true })) },
+    { id: 'contact', model: 'HmIP-SWDM-2', serial: swdm.serial, name: 'Door', available: true,
+      datapoints: swdm.points.map(point => ({ ...point, pv: swdm.values[point.topic], current: true })) },
   ];
   const homey = {
     __: translate, ready() {}, on: (name, callback) => events.set(name, callback),
@@ -131,7 +134,18 @@ test('settings display mixed SRH/SLO/STHO datapoints and update or remove each s
   vm.runInContext(fs.readFileSync('settings/settings.js', 'utf8'), dom.getInternalVMContext());
   dom.window.onHomeyReady(homey);
   const { document } = dom.window;
-  await until(() => document.querySelectorAll('article').length === 3);
+  await until(() => document.querySelectorAll('article').length === 4);
+  const contact = document.querySelector('[data-id="contact"]');
+  assert.equal(contact.querySelectorAll('tbody tr').length, swdm.points.length);
+  const changedContact = structuredClone(devices[3]);
+  changedContact.revision = 1;
+  for (const v of [1, 0, 1]) {
+    changedContact.revision++;
+    changedContact.datapoints.find(point => point.id === 'STATE').pv = { v, ts: 2000, s: 0 };
+    events.get('srh_device')(changedContact);
+    const row = [...contact.querySelectorAll('tbody tr')].find(row => row.cells[0].textContent === '3/STATE');
+    assert.equal(row.cells[1].textContent, String(v));
+  }
   const climate = document.querySelector('[data-id="climate"]');
   assert.equal(climate.querySelectorAll('tbody tr').length, stho.points.length);
   assert.match(climate.textContent, /TEMPERATURE_OUT_OF_RANGE/);
@@ -160,8 +174,10 @@ test('settings display mixed SRH/SLO/STHO datapoints and update or remove each s
   assert.equal(light.querySelectorAll('tbody .stale').length, slo.points.length);
   assert.match(light.querySelector('p').textContent, /CCU-Jack is offline/);
   events.get('srh_removed')('light');
-  assert.equal(document.querySelectorAll('article').length, 2);
+  assert.equal(document.querySelectorAll('article').length, 3);
   assert.equal(document.getElementById('empty').hidden, true);
+  events.get('srh_removed')('contact');
+  assert.equal(document.querySelectorAll('article').length, 2);
   assert.match(climate.textContent, /-12.3/);
   events.get('srh_removed')('climate');
   assert.equal(document.querySelectorAll('article').length, 1);

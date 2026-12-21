@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Implement HmIP-SWDM-2 pairing, contact state, two-AAA battery estimate,
+  voltage, low-battery alarm, signal and optional tamper through CCU-Jack.
+- Add Contact state changed with a Boolean Open tag, preserving every received
+  opening/closing edge in order, including rapid equal-timestamp bursts.
+- Identify MQTT duplicate packets using packet IDs and topic/payload fingerprints
+  instead of treating every DUP-flagged first delivery as an old report.
+- Test slow writes/Flows, snapshot races, invalid values, faults, reconnects,
+  shared ownership across all four models and the English/Polish settings UI.
+
 - Implement HmIP-STHO-A pairing, temperature, humidity, two-cell battery estimate,
   voltage, low-battery alarm and signal through the shared CCU-Jack lifecycle.
 - Validate climate measurement types, ranges and channel-specific statuses; expose

@@ -7,23 +7,24 @@ through CCU-Jack. The minimum Homey version is 12.2.0. Use CommonJS JavaScript,
 two-space indentation, single quotes and semicolons. Use Node.js 24+ for the
 current Homey CLI and keep app code compatible with the target Homey runtime.
 
-HmIP-SRH, HmIP-SLO and HmIP-STHO-A are implemented through CCU-Jack:
+HmIP-SRH, HmIP-SLO, HmIP-STHO-A and HmIP-SWDM-2 are implemented through CCU-Jack:
 discovery/pairing, MQTT updates, native values and a complete datapoint view.
 SRH has six custom Flow cards; SLO has four illuminance-change triggers; STHO-A
-uses Homey's standard temperature and humidity Flow cards. HmIP-SWDM-2 remains a
-placeholder. Do not implement additional models unless requested. README.md and docs/ARCHITECTURE.md describe current behavior.
+uses Homey's standard temperature and humidity Flow cards. SWDM-2 has a contact
+change trigger that preserves each received live edge, including rapid Boolean
+changes with identical timestamps. Do not implement additional models unless
+requested. README.md and docs/ARCHITECTURE.md describe current behavior.
 
 ## Source map
 
 - `.homeycompose/app.json`: app manifest source.
 - `.homeycompose/capabilities/`: custom `homematic_rhs_state` definition.
 - `drivers/<model>/driver.compose.json`: model metadata and capability contracts.
-- `drivers/<model>/driver.js`, `device.js`: model entry points; unimplemented
-  models use the shared placeholder classes.
-- `lib/driver.js`, `lib/device.js`: shared placeholder behavior.
+- `drivers/<model>/driver.js`, `device.js`: model entry points.
+- `lib/driver.js`, `lib/device.js`: unused legacy placeholder classes.
 - `lib/ccu-jack/`: configuration, VEAP requests, shared MQTT connections.
 - `lib/datapoint-state.js`: shared process-value validation, health and diagnostics.
-- `lib/{srh,slo,stho}-state.js`: validated model state and conversions.
+- `lib/{srh,slo,stho,swdm}-state.js`: validated model state and conversions.
 - `lib/ccu-jack/{device,pair}.js`: shared device lifecycle and pairing handlers.
 - `app.js`, `api.js`: connection ownership and authenticated settings API.
 - `settings/`: connection editor and realtime datapoint view.
@@ -44,6 +45,8 @@ Keep `reference/` excluded in both `.gitignore` and `.homeyignore`.
   toggles, or the reference UDP discovery protocol.
 - Preserve driver and capability IDs, including handle state strings `"0"`,
   `"1"`, `"2"`. This new app ID does not automatically migrate existing devices.
+- Preserve every received live contact edge in arrival order, including false and
+  equal-timestamp changes. Do not debounce or coalesce device updates.
 - Distinguish initial/retained state from live changes; avoid false startup and
   reconnect Flow triggers. Repeated same-value reports are not physical changes.
 - Do not promise event delivery during an outage without verifying the actual

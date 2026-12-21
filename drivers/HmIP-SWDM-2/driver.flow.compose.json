@@ -1,0 +1,21 @@
+{
+  "triggers": [
+    {
+      "id": "HmIP-SWDM-2-changed",
+      "title": {
+        "en": "Contact state changed",
+        "pl": "Zmiana stanu kontaktronu"
+      },
+      "tokens": [
+        {
+          "name": "state",
+          "type": "boolean",
+          "title": {
+            "en": "Open",
+            "pl": "Otwarte"
+          }
+        }
+      ]
+    }
+  ]
+}

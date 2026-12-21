@@ -31,7 +31,8 @@
     "in_use": "Przed usunięciem połączenia usuń korzystające z niego sparowane urządzenia.",
     "request": "Nie można wykonać żądania.",
     "no_illumination": "Nie wykryto czterech punktów natężenia oświetlenia. Usuń urządzenie i sparuj je ponownie.",
-    "no_climate": "Nie wykryto punktów temperatury i wilgotności. Usuń urządzenie i sparuj je ponownie."
+    "no_climate": "Nie wykryto punktów temperatury i wilgotności. Usuń urządzenie i sparuj je ponownie.",
+    "no_contact": "Nie wykryto obsługiwanego punktu STATE kontaktronu. Usuń urządzenie i sparuj je ponownie."
   },
   "setup": {
     "title": "Połączenia CCU-Jack",
@@ -58,7 +59,7 @@
   "settings": {
     "subtitle": "Wartości czujników na żywo i połączenia CCU-Jack",
     "devices": "Czujniki",
-    "empty": "Brak sparowanych czujników. Dodaj połączenie poniżej, a następnie urządzenie HomeMatic HmIP-SRH, HmIP-SLO lub HmIP-STHO-A w Homey.",
+    "empty": "Brak sparowanych czujników. Dodaj połączenie poniżej, a następnie urządzenie HomeMatic HmIP-SRH, HmIP-SLO, HmIP-STHO-A lub HmIP-SWDM-2 w Homey.",
     "online": "Dostępny",
     "datapoint": "Kanał / wartość",
     "value": "Wartość",

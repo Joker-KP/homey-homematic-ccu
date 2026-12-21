@@ -28,7 +28,15 @@ mappings, negative/zero/boundary readings,
 invalid payloads, per-channel status/quality gating, battery conversion, partial
 initialization, faults, repeated-write suppression, retained values, reconnects,
 connection edits, shutdown and mixed ownership with both other supported models.
-DOM tests cover pairing for all three models and independent realtime
+SWDM-2 tests exercise Boolean and numeric enum contacts, strict payload validation,
+optional values/alarms, health initialization, a 41-edge same-timestamp MQTT burst
+behind a blocked capability write, a blocked/rejected Flow trigger, a delayed REST
+snapshot, retained values, outages, connection edits and deletion during queued
+updates. Capability writes and custom Flow tags must preserve every opening and
+closing edge in order. Transport tests distinguish first-seen DUP packets from
+replays and check packet-ID reuse and reconnect resets. All four models share one
+client in integration tests.
+DOM tests cover pairing for all four models and independent realtime
 updates/removal in a mixed-model settings view.
 
 The two-sensor Flow regression checks app-wide trigger evaluation as each open
@@ -47,14 +55,15 @@ been performed in this workspace.
 
 1. Install the app with Homey CLI and save working CCU-Jack REST/MQTT endpoints.
 2. Check authentication and certificate trust, then discover and pair at least
-   two HmIP-SRH sensors, one HmIP-SLO and one HmIP-STHO-A. Confirm each driver
-   excludes other model types, incomplete metadata and existing pairings.
+   two HmIP-SRH sensors, one HmIP-SLO, one HmIP-STHO-A and one HmIP-SWDM-2.
+   Confirm each driver excludes other model types, incomplete metadata and existing pairings.
 3. Compare native values and every datapoint row with the CCU-Jack navigator.
    Confirm the actual channel mapping, handle enum, all four illuminance values,
    measurement statuses, two-cell voltage and RSSI encodings. Confirm SLO reporting
    cadence and whether current illumination updates on the selected firmware.
    Compare STHO-A temperature, humidity, their statuses and battery voltage; verify
-   negative and zero temperature readings when practical.
+   negative and zero temperature readings when practical. Compare SWDM-2 raw STATE
+   type and 0/1 or false/true semantics, battery voltage and optional alarms.
 4. Move each handle closed → tilted → open and back, including quick changes.
    Verify one custom trigger per received live transition, with conditions seeing
    the new value and tags identifying the correct device. Vary light on the SLO,
@@ -62,13 +71,19 @@ been performed in this workspace.
    Check Homey's built-in comparison cards and null/unknown rendering separately.
    For STHO-A, check the standard temperature/humidity change cards, numeric tags
    and comparisons, including Homey's initialization/recovery behavior.
-5. Confirm low battery, tamper, device reachability and explicit error reporting
+5. On SWDM-2, open → close → open repeatedly, including the shortest practical
+   pulses. Capture actual CCU-Jack MQTT reports and compare each received edge
+   against native contact writes and the custom Contact state changed Flow tags.
+   Verify both true and false events, same-timestamp edges and repeated reports.
+   Inspect sensor/CCU transmission delay/debounce settings if physical edges do not
+   reach the broker. The app cannot recover transitions missing upstream.
+6. Confirm low battery, tamper, device reachability and explicit error reporting
    using safe device/CCU facilities. Verify availability recovery.
-6. Restart the app and interrupt/restore CCU-Jack. Confirm unavailable reasons,
+7. Restart the app and interrupt/restore CCU-Jack. Confirm unavailable reasons,
    subscription recovery and no custom sensor-change triggers for restored state.
-7. Change connection settings, restart Homey, rename/delete devices and check that
+8. Change connection settings, restart Homey, rename/delete devices and check that
    clients/listeners are released. Delete a connection after removing its devices.
-8. Check the app settings value view on Homey mobile/web for live updates and safe
+9. Check the app settings value view on Homey mobile/web for live updates and safe
    rendering of device names/values. Compare English and Polish labels.
 
 MQTT retained values hold only the current state. Events while disconnected are

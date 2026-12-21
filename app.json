@@ -258,6 +258,30 @@
             ]
           }
         ]
+      },
+      {
+        "id": "HmIP-SWDM-2-changed",
+        "title": {
+          "en": "Contact state changed",
+          "pl": "Zmiana stanu kontaktronu"
+        },
+        "tokens": [
+          {
+            "name": "state",
+            "type": "boolean",
+            "title": {
+              "en": "Open",
+              "pl": "Otwarte"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=HmIP-SWDM-2"
+          }
+        ]
       }
     ],
     "conditions": [
@@ -690,7 +714,10 @@
       "capabilities": [
         "measure_battery",
         "alarm_contact",
-        "measure_signal_strength"
+        "measure_signal_strength",
+        "alarm_battery",
+        "measure_voltage",
+        "alarm_tamper"
       ],
       "energy": {
         "batteries": [
@@ -711,6 +738,12 @@
       },
       "pair": [
         {
+          "id": "connect",
+          "navigation": {
+            "next": "list_devices"
+          }
+        },
+        {
           "id": "list_devices",
           "template": "list_devices",
           "navigation": {
@@ -722,6 +755,25 @@
           "template": "add_devices"
         }
       ],
+      "capabilitiesOptions": {
+        "measure_signal_strength": {
+          "title": {
+            "en": "Signal strength",
+            "pl": "Siła sygnału"
+          },
+          "units": {
+            "en": "dBm",
+            "pl": "dBm"
+          },
+          "decimals": 0
+        }
+      },
+      "uiComponents": {
+        "summary": [
+          "alarm_contact",
+          "measure_battery"
+        ]
+      },
       "id": "HmIP-SWDM-2"
     }
   ],

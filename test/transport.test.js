@@ -2,14 +2,17 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
 const { normalizeConfig, publicConfig } = require('../lib/ccu-jack/config');
 const VeapClient = require('../lib/ccu-jack/veap');
 const JackConnection = require('../lib/ccu-jack/connection');
 const { SrhState } = require('../lib/srh-state');
+const { SwdmState } = require('../lib/swdm-state');
 const { points, serial, topic, values } = require('./fixtures/srh');
 const { fixtures, until } = require('./helpers');
 const slo = require('./fixtures/slo');
 const stho = require('./fixtures/stho');
+const swdm = require('./fixtures/swdm');
 
 test('discover supported models, filter each driver, derive topics and read a bounded snapshot', async t => {
   const { config, requests } = await fixtures(t);
@@ -19,10 +22,13 @@ test('discover supported models, filter each driver, derive topics and read a bo
   assert.deepEqual(await client.discover(), [
     { serial, name: 'Test window' }, { serial: slo.serial, name: 'Test light sensor' },
     { serial: stho.serial, name: 'Test outdoor sensor' },
+    { serial: swdm.serial, name: 'Test magnetic contact' },
   ]);
   assert.deepEqual(await client.discover('HmIP-SRH'), [{ serial, name: 'Test window' }]);
   assert.deepEqual(await client.discover('HmIP-SLO'), [{ serial: slo.serial, name: 'Test light sensor' }]);
   assert.deepEqual(await client.discover('HmIP-STHO-A'), [{ serial: stho.serial, name: 'Test outdoor sensor' }]);
+  assert.deepEqual(await client.discover('HmIP-SWDM-2'), [{ serial: swdm.serial, name: 'Test magnetic contact' }]);
+  assert.deepEqual(await client.datapoints(swdm.serial), swdm.points);
   assert.deepEqual(await client.datapoints(stho.serial), stho.points);
   assert.deepEqual(await client.datapoints(slo.serial), slo.points);
   assert.deepEqual(await client.datapoints(serial), points);
@@ -123,4 +129,57 @@ test('denied MQTT subscriptions mark the device offline and stop cleanly', async
   assert.ok(offline > 0);
   connection.close();
   assert.equal(connection.retryTimer, null);
+});
+
+test('MQTT distinguishes first-seen DUP packets from replays, preserves equal-timestamp contact edges and resets on reconnect', async t => {
+  const clients = [];
+  const connect = () => {
+    const client = new EventEmitter();
+    client.subscribe = (topics, options, callback) => callback(null, topics.map(topic => ({ topic, qos: 1 })));
+    client.end = () => client.emit('close');
+    clients.push(client);
+    return client;
+  };
+  const connection = new JackConnection({ mqttUrl: 'mqtt://fixture' }, { connect, retryMin: 1, retryMax: 2 });
+  t.after(() => connection.close());
+  connection.veap.snapshot = async () => swdm.points.map(point => ({ topic: point.topic, pv: swdm.values[point.topic] }));
+  const state = new SwdmState(swdm.points);
+  const changes = [];
+  let deliveries = 0;
+  connection.watch(swdm.serial, swdm.points, {
+    onStart: () => state.connect(), onOffline: () => state.disconnect(),
+    onData: (topic, pv, flags) => {
+      deliveries++;
+      const result = state.accept(topic, pv, flags);
+      if (result && result.changed !== null) changes.push(result.changed);
+    },
+  });
+  clients[0].emit('connect');
+  await until(() => state.availability() === null);
+  const send = (v, messageId, dup = false, client = clients[0], qos = 1) => client.emit('message',
+    swdm.topic('STATE'), Buffer.from(JSON.stringify({ v, ts: 2000, s: 0 })), { messageId, dup, qos, retain: false });
+  send(1, 1);
+  send(0, 2);
+  // DUP alone is not proof of a replay: we have not seen packet ID 3 before.
+  send(1, 3, true);
+  const before = deliveries;
+  send(0, 2, true);
+  send(1, 3, true);
+  assert.equal(deliveries, before);
+  assert.deepEqual(changes, [true, false, true]);
+  // Packet ID reuse for new reports, including identical timestamp/value pairs, is valid.
+  send(0, 1);
+  send(1, 3);
+  assert.deepEqual(changes, [true, false, true, false, true]);
+  send(0, 4, true);
+  send(1, undefined, true, clients[0], 0);
+  assert.deepEqual(changes, [true, false, true, false, true, false, true]);
+  clients[0].emit('close');
+  await until(() => clients.length === 2);
+  clients[1].emit('connect');
+  await until(() => state.availability() === null);
+  assert.equal(state.contact(), false);
+  send(1, 1, true, clients[1]);
+  assert.equal(state.contact(), true);
+  assert.deepEqual(changes, [true, false, true, false, true, false, true, true]);
 });

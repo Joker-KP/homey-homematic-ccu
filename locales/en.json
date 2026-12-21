@@ -31,7 +31,8 @@
     "in_use": "Remove the paired devices using this connection before deleting it.",
     "request": "The request could not be completed.",
     "no_illumination": "The four illumination datapoints were not discovered. Remove and pair the device again.",
-    "no_climate": "The temperature and humidity datapoints were not discovered. Remove and pair the device again."
+    "no_climate": "The temperature and humidity datapoints were not discovered. Remove and pair the device again.",
+    "no_contact": "No supported contact STATE datapoint was discovered. Remove and pair the device again."
   },
   "setup": {
     "title": "CCU-Jack connections",
@@ -58,7 +59,7 @@
   "settings": {
     "subtitle": "Live sensor values and CCU-Jack connections",
     "devices": "Sensors",
-    "empty": "No paired sensors yet. Add a connection below, then add a HomeMatic HmIP-SRH, HmIP-SLO or HmIP-STHO-A device in Homey.",
+    "empty": "No paired sensors yet. Add a connection below, then add a HomeMatic HmIP-SRH, HmIP-SLO, HmIP-STHO-A or HmIP-SWDM-2 device in Homey.",
     "online": "Available",
     "datapoint": "Channel / value",
     "value": "Value",

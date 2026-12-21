@@ -1,20 +1,20 @@
 # CCU-Jack integration
 
-HmIP-SRH, HmIP-SLO and HmIP-STHO-A are implemented. HmIP-SWDM-2 remains a placeholder.
+All four drivers, HmIP-SRH, HmIP-SLO, HmIP-STHO-A and HmIP-SWDM-2, are implemented.
 
 ## Data path
 
 ```text
-HmIP-SRH/SLO/STHO-A -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
-                                            -> per-device update queue
-                                            -> native capabilities -> custom Flows
-                                            -> live app settings value table
+HmIP-SRH/SLO/STHO-A/SWDM-2 -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
+                                                   -> per-device update queue
+                                                   -> native capabilities -> custom Flows
+                                                   -> live app settings value table
 
 Pairing/reconnection -> VEAP REST -> inventory / metadata / initial snapshot
 ```
 
 `lib/ccu-jack/veap.js` uses CCU-Jack 2.4+'s `~query` service to find inventory
-and datapoint metadata for HmIP-SRH, HmIP-SLO and HmIP-STHO-A. Discovered
+and datapoint metadata for all four supported models. Discovered
 `mqttStatusTopic` values determine subscriptions; channel numbers are not assumed. Pairing stores metadata and a
 stable saved-connection ID plus sensor serial, without credentials.
 
@@ -46,7 +46,7 @@ later live transition while the device is available can trigger a custom card. S
 On reconnect, old capabilities remain last-known values until fresh initialization;
 the diagnostics page marks stale rows. No missed transitions are synthesized.
 
-`lib/ccu-jack/device.js` shares the lifecycle for all three models and serializes
+`lib/ccu-jack/device.js` shares the lifecycle for all four models and serializes
 capability writes, availability changes and Flow triggers. Custom triggers see the updated state and availability. Standard capability cards
 are controlled by Homey and have Homey's own initialization semantics.
 
@@ -60,8 +60,9 @@ status message as well.
 
 ## UI and configuration
 
-Native read-only capabilities show handle position, four illuminance values or
-outdoor temperature and humidity, estimated battery, low battery, voltage and device RSSI; SRH also shows tamper.
+Native read-only capabilities show handle position, four illuminance values,
+outdoor temperature and humidity, or contact state, plus estimated battery,
+low battery, voltage and device RSSI. SRH and SWDM-2 also show optional tamper.
 SLO retains all four `measure_luminance.*` IDs and uses the reference two-AA-cell
 2.4–3.0 V battery estimate, rather than SRH's one-cell range. Discovered measurement
 status flags must be normal (0); unknown/overflow and invalid process values clear
@@ -73,7 +74,7 @@ are calculated locally. App settings show every discovered status
 datapoint, including `RSSI_PEER` for reference. Device initialization removes the former
 `measure_signal_strength.ccu` capability from existing paired sensors.
 Pairing uses `lib/ccu-jack/pair.js` with an explicit model filter and required
-measurement IDs, so drivers cannot pair each other's devices. All three have
+measurement IDs, so drivers cannot pair each other's devices. All four have
 the same connection editor view. Connection checks count all supported models.
 
 `lib/stho-state.js` validates HmIP-STHO-A temperature (−20 to +55 °C), humidity
@@ -87,9 +88,36 @@ Homey's built-in capability Flow cards and adds no custom triggers. Repeated
 values skip capability writes; Homey controls built-in card behavior during
 initialization, retained updates and recovery.
 
+`lib/swdm-state.js` validates the magnetic contact's metadata-typed `STATE`:
+Booleans are used directly; numeric ENUM/INTEGER 0 (closed) and 1 (open) become
+false/true. Other values and bad process quality clear `alarm_contact` to unknown.
+Contact state and discovered health points are required for availability. Two AAA
+cells use the reference 2.4–3.0 V estimate, with low battery capped at 10%; optional
+voltage status gates the matching channel. Optional `SABOTAGE` maps to tamper.
+Every discovered datapoint remains visible in diagnostics.
+
+Live contact reports are never debounced, batched, sorted or collapsed into a final
+value. The shared per-device promise queue validates and applies each report,
+awaits capability writes and the custom trigger, then proceeds to the next report.
+Equal-timestamp changes remain valid: false → true → false → true emits three
+transitions even with pending Homey writes or triggers. A closing event is Boolean
+false, so change handling explicitly tests against null rather than truthiness.
+Initial values, retained reports, REST snapshots and unavailable/invalid-state
+recovery do not create custom physical transitions. A delayed equal-timestamp REST
+snapshot cannot overwrite a newer MQTT contact edge.
+
+The MQTT `DUP` flag can mark the first delivery seen by this client. The transport
+therefore checks the packet ID and a topic/payload fingerprint before dropping a
+retransmission. The map is scoped to a client and bounded by MQTT's 1–65535 packet
+ID range; new reports may reuse IDs or repeat an earlier value/timestamp pair.
+No device state is inferred from packet timestamps or repeated Boolean reports.
+These are live delivery guarantees within an initialized, available epoch, not a
+physical pulse detector or an outage history. Sensor/CCU notification settings and
+any transmission delay/debounce need verification on actual hardware.
+
 The browser gets one snapshot via the authenticated app API and subsequent values
 through Homey realtime events, without polling. The legacy `srh_device` and
-`srh_removed` event names serve all three models; diagnostics include the model ID. Values/names are rendered as text.
+`srh_removed` event names serve all four models; diagnostics include the model ID. Values/names are rendered as text.
 
 Saved CCU configurations use random persistent IDs. Secrets reside only in app
 settings and are redacted from configuration API responses and pairing results.
@@ -119,8 +147,15 @@ while available trigger these cards; initial values, retained reports, snapshots
 status recovery and duplicates do not. Standard capability cards are managed by
 Homey and do not share these custom initialization guarantees.
 
+SWDM-2 adds `HmIP-SWDM-2-changed`, a device trigger with a Boolean `state` tag:
+true is open and false is closed. It fires for each validated live edge after
+updating the native `alarm_contact` capability and availability. Use the event tag
+for the transition value; standard capability cards remain controlled by Homey.
+
 ## Sources and next models
 
+- [HmIP-SWDM-2 manufacturer specifications](https://homematic-ip.com/en/product/windowdoor-contact-magnet)
+- [CCU-Jack datatype mapping](https://github.com/mdzio/ccu-jack/wiki/CCU-Datentypen)
 - [HmIP-STHO-A manufacturer specifications](https://homematic-ip.com/en/product/temperature-and-humidity-sensor-outdoor-anthracite)
 - [STHO-A datapoint/status examples](https://forum.fhem.de/index.php?topic=97923.0)
 - [HmIP-SLO manufacturer datasheet](https://homematic-ip.com/sites/default/files/downloads/hmip-slo-151566a0-datasheet.pdf)

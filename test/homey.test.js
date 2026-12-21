@@ -7,6 +7,7 @@ const { fixtures, until } = require('./helpers');
 const { points, serial, values, topic } = require('./fixtures/srh');
 const slo = require('./fixtures/slo');
 const stho = require('./fixtures/stho');
+const swdm = require('./fixtures/swdm');
 
 class MockDevice {
   constructor(homey, driver, data, store) {
@@ -41,7 +42,7 @@ class MockDriver {
 }
 
 const originalLoad = Module._load;
-let App, Driver, Device, SloDriver, SloDevice, SthoDriver, SthoDevice;
+let App, Driver, Device, SloDriver, SloDevice, SthoDriver, SthoDevice, SwdmDriver, SwdmDevice;
 try {
   Module._load = function (id, ...args) {
     if (id === 'homey') return { App: class { log() {} error() {} }, Driver: MockDriver, Device: MockDevice };
@@ -54,6 +55,8 @@ try {
   SloDevice = require('../drivers/HmIP-SLO/device');
   SthoDriver = require('../drivers/HmIP-STHO-A/driver');
   SthoDevice = require('../drivers/HmIP-STHO-A/device');
+  SwdmDriver = require('../drivers/HmIP-SWDM-2/driver');
+  SwdmDevice = require('../drivers/HmIP-SWDM-2/device');
 } finally { Module._load = originalLoad; }
 
 async function setup(t, DriverClass = Driver, fixtureOptions) {
@@ -74,6 +77,10 @@ async function setup(t, DriverClass = Driver, fixtureOptions) {
       trigger: async (...args) => {
         if (id === 'HmIP-SRH-changed') {
           assert.equal(args[0].getCapabilityValue('homematic_rhs_state'), args[2].state);
+          assert.equal(args[0].getAvailable(), true);
+        }
+        if (id === 'HmIP-SWDM-2-changed') {
+          assert.equal(args[0].getCapabilityValue('alarm_contact'), args[1].state);
           assert.equal(args[0].getAvailable(), true);
         }
         if (id.startsWith('HmIP-SLO-')) {
@@ -614,7 +621,7 @@ test('STHO connection edits preserve identity, count all supported models and cl
   const device = await addStho(env);
   const data = { ...device.getData() };
   const saved = await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
-  assert.equal(saved.found, 3);
+  assert.equal(saved.found, 4);
   await until(() => device.getAvailable());
   await device.updates;
   assert.deepEqual(device.getData(), data);
@@ -652,5 +659,267 @@ test('STHO deletion cancels queued updates and malformed stored metadata reports
   await incomplete.onInit();
   assert.equal(incomplete.getAvailable(), false);
   assert.equal(incomplete.describe().reason, 'errors.no_climate');
+  await incomplete.onDeleted();
+});
+
+test('SWDM pairing filters models, requires STATE, skips existing pairings and stores no credentials', async t => {
+  const { driver, requests } = await setup(t, SwdmDriver);
+  const handlers = new Map();
+  await driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
+  await assert.rejects(handlers.get('list_devices')(), /errors.connection_missing/);
+  assert.deepEqual(await handlers.get('connections')(), [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
+  await handlers.get('select_connection')('fixture-ccu');
+  const result = await handlers.get('list_devices')();
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'Test magnetic contact');
+  assert.deepEqual(result[0].data,
+    { id: `fixture-ccu:${swdm.serial}`, connectionId: 'fixture-ccu', serial: swdm.serial });
+  assert.deepEqual(result[0].store.points, swdm.points);
+  assert.equal(requests.some(request => [serial, slo.serial, stho.serial].some(id => request.url.includes(id))), false);
+  assert.equal(/password|username|mqttUrl|restUrl/.test(JSON.stringify(result)), false);
+  driver.devices = [{ getData: () => result[0].data }];
+  assert.deepEqual(await handlers.get('list_devices')(), []);
+  const incomplete = await setup(t, SwdmDriver, { handler: (req, res) => {
+    const mask = new URL(req.url, 'http://fixture').searchParams.get('~path');
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(mask === '/device/*'
+      ? [{ '~path': `/device/${swdm.serial}`, type: 'HmIP-SWDM-2' }]
+      : swdm.metadata.filter(point => point.id !== 'STATE')));
+  } });
+  const otherHandlers = new Map();
+  await incomplete.driver.onPair({ setHandler: (name, handler) => otherHandlers.set(name, handler) });
+  await otherHandlers.get('select_connection')('fixture-ccu');
+  assert.deepEqual(await otherHandlers.get('list_devices')(), []);
+});
+
+async function addSwdm(env, metadata = swdm.points) {
+  const device = new SwdmDevice(env.homey, env.driver,
+    { id: `fixture-ccu:${swdm.serial}`, serial: swdm.serial, connectionId: 'fixture-ccu' }, { points: metadata });
+  env.driver.devices = [device];
+  await device.onInit();
+  await until(() => device.getAvailable());
+  await device.updates;
+  return device;
+}
+
+for (const type of ['BOOL', 'ENUM']) {
+  test(`SWDM ${type} MQTT bursts preserve every short true-false-true edge through slow writes and a delayed snapshot`, async t => {
+    const env = await setup(t, SwdmDriver);
+    for (const [topic, pv] of Object.entries(swdm.values)) {
+      await env.publish(topic, topic === swdm.topic('STATE') && type === 'BOOL' ? { ...pv, v: false } : pv);
+    }
+    const connection = env.app.getConnection('fixture-ccu');
+    const snapshot = connection.veap.snapshot.bind(connection.veap);
+    let releaseSnapshot;
+    const snapshotGate = new Promise(resolve => { releaseSnapshot = resolve; });
+    t.after(releaseSnapshot);
+    let snapshotWaiting = false;
+    connection.veap.snapshot = async points => {
+      const result = await snapshot(points);
+      snapshotWaiting = true;
+      await snapshotGate;
+      return result;
+    };
+    const metadata = swdm.points.map(point => point.id === 'STATE' ? { ...point, type } : point);
+    const device = await addSwdm(env, metadata);
+    await until(() => snapshotWaiting);
+    assert.deepEqual(env.triggers, []);
+    const writes = [];
+    const write = device.setCapabilityValue.bind(device);
+    let releaseWrite;
+    const writeGate = new Promise(resolve => { releaseWrite = resolve; });
+    t.after(releaseWrite);
+    let writing = false;
+    device.setCapabilityValue = async (capability, value) => {
+      if (capability === 'alarm_contact') {
+        writing = true;
+        if (!writes.length) await writeGate;
+        writes.push(value);
+      }
+      await write(capability, value);
+    };
+    const expected = Array.from({ length: 41 }, (_, index) => index % 2 === 0);
+    // No waiting between reports or timestamp increments: all arrive behind the first pending write.
+    await Promise.all(expected.map(value => env.publish(swdm.topic('STATE'), {
+      v: type === 'BOOL' ? value : Number(value), ts: 1000, s: 0,
+    })));
+    await until(() => writing);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(env.triggers, []);
+    assert.equal(device.getCapabilityValue('alarm_contact'), false);
+    releaseWrite();
+    await until(() => env.triggers.length === expected.length);
+    await device.updates;
+    assert.deepEqual(writes, expected);
+    assert.deepEqual(env.triggers.map(trigger => trigger.args[1].state), expected);
+    assert.equal(env.triggers.every(trigger => trigger.id === 'HmIP-SWDM-2-changed'), true);
+    releaseSnapshot();
+    await until(() => device.state.diagnostics().every(point => point.current));
+    // Enqueue a newer same-value report after the old snapshot to also check write suppression.
+    await env.publish(swdm.topic('STATE'), { v: type === 'BOOL' ? true : 1, ts: 2000, s: 0 });
+    await until(() => device.state.values.get(swdm.topic('STATE'))?.ts === 2000);
+    await device.updates;
+    assert.deepEqual(writes, expected);
+    assert.equal(device.getCapabilityValue('alarm_contact'), true);
+    assert.equal(env.triggers.length, expected.length);
+    const updates = env.events.filter(event => event.name === 'srh_device' && event.data.model === 'HmIP-SWDM-2');
+    assert.ok(updates.length >= expected.length);
+    assert.equal(device.describe().datapoints.length, swdm.points.length);
+  });
+}
+
+test('SWDM waits for Flow completion, handles a rejected trigger and still reports subsequent closing/opening edges', async t => {
+  const env = await setup(t, SwdmDriver);
+  const device = await addSwdm(env);
+  const trigger = env.driver.changed.trigger;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  t.after(release);
+  env.driver.changed.trigger = async (...args) => {
+    await trigger(...args);
+    if (args[1].state === true && env.triggers.length === 1) {
+      await gate;
+      throw new Error('Synthetic Flow failure');
+    }
+  };
+  await Promise.all([1, 0, 1].map(v => env.publish(swdm.topic('STATE'), { v, ts: 2000, s: 0 })));
+  await until(() => env.triggers.length === 1);
+  assert.equal(device.getCapabilityValue('alarm_contact'), true);
+  release();
+  await until(() => env.triggers.length === 3);
+  await device.updates;
+  assert.deepEqual(env.triggers.map(trigger => trigger.args[1].state), [true, false, true]);
+  assert.equal(device.getAvailable(), true);
+});
+
+test('SWDM clears invalid state and optional values, distinguishes faults and does not invent changes on recovery', async t => {
+  const env = await setup(t, SwdmDriver);
+  const device = await addSwdm(env);
+  assert.equal(device.getCapabilityValue('measure_battery'), 80);
+  assert.equal(device.getCapabilityValue('measure_voltage'), 2.85);
+  assert.equal(device.getCapabilityValue('alarm_battery'), false);
+  assert.equal(device.getCapabilityValue('alarm_tamper'), false);
+  assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);
+  await env.publish(swdm.topic('STATE'), { v: 'false', ts: 2000, s: 0 });
+  await until(() => device.getCapabilityValue('alarm_contact') === null && !device.getAvailable());
+  assert.equal(device.describe().reason, 'device.state_missing');
+  await env.publish(swdm.topic('STATE'), { v: 1, ts: 2001, s: 0 });
+  await until(() => device.getAvailable());
+  await env.publish(swdm.topic('UNREACH'), { v: true, ts: 3000, s: 0 });
+  await until(() => device.describe().reason === 'device.unreachable');
+  await env.publish(swdm.topic('STATE'), { v: 0, ts: 3000, s: 0 });
+  await until(() => device.getCapabilityValue('alarm_contact') === false);
+  await env.publish(swdm.topic('ERROR_CODE'), { v: 7, ts: 3000, s: 0 });
+  await env.publish(swdm.topic('UNREACH'), { v: false, ts: 3001, s: 0 });
+  await until(() => device.describe().reason === 'device.fault');
+  assert.equal(device.describe().errorCode, 7);
+  await env.publish(swdm.topic('ERROR_CODE'), { v: 0, ts: 3001, s: 0 });
+  await until(() => device.getAvailable());
+  await env.publish(swdm.topic('OPERATING_VOLTAGE_STATUS'), { v: 2, ts: 4000, s: 0 });
+  await until(() => device.getCapabilityValue('measure_voltage') === null);
+  assert.equal(device.getCapabilityValue('measure_battery'), null);
+  await env.publish(swdm.topic('LOW_BAT'), { v: true, ts: 4000, s: 0 });
+  await until(() => device.getCapabilityValue('alarm_battery') === true);
+  assert.equal(device.getCapabilityValue('measure_battery'), 10);
+  await env.publish(swdm.topic('SABOTAGE'), { v: true, ts: 4000, s: 0 });
+  await until(() => device.getCapabilityValue('alarm_tamper') === true);
+  assert.deepEqual(env.triggers, []);
+  await env.publish(swdm.topic('STATE'), { v: 1, ts: 5000, s: 0 });
+  await until(() => env.triggers.length === 1);
+});
+
+test('SWDM shares one client with all models and reconnects after an outage without replaying missed contact edges', async t => {
+  const env = await setup(t, SwdmDriver);
+  for (const [topic, pv] of Object.entries({ ...values, ...slo.values, ...stho.values, ...swdm.values })) await env.publish(topic, pv);
+  const contact = await addSwdm(env);
+  const others = [];
+  for (const [DriverClass, DeviceClass, fixture] of [
+    [Driver, Device, { serial, points }], [SloDriver, SloDevice, slo], [SthoDriver, SthoDevice, stho],
+  ]) {
+    const driver = new DriverClass();
+    driver.homey = env.homey;
+    const device = new DeviceClass(env.homey, driver,
+      { id: `fixture-ccu:${fixture.serial}`, serial: fixture.serial, connectionId: 'fixture-ccu' }, { points: fixture.points });
+    driver.devices = [device];
+    await driver.onInit();
+    await device.onInit();
+    others.push(device);
+  }
+  await until(() => others.every(device => device.getAvailable()));
+  const connection = env.app.connections.get('fixture-ccu');
+  assert.equal(connection.watchers.size, 4);
+  assert.equal(Object.keys(env.broker.clients).length, 1);
+  connection.retryMin = connection.delay = 30;
+  connection.retryMax = 60;
+  for (const client of Object.values(env.broker.clients)) client.close();
+  await until(() => !contact.getAvailable() && others.every(device => !device.getAvailable()));
+  assert.equal(contact.describe().reason, 'device.bridge_offline');
+  assert.equal(contact.describe().datapoints.every(point => !point.current), true);
+  await env.publish(swdm.topic('STATE'), { v: 1, ts: 3000, s: 0 });
+  await until(() => contact.getAvailable() && others.every(device => device.getAvailable())
+    && contact.getCapabilityValue('alarm_contact') === true);
+  await Promise.all([contact.updates, ...others.map(device => device.updates)]);
+  assert.deepEqual(env.triggers, []);
+  await Promise.all([0, 1].map(v => env.publish(swdm.topic('STATE'), { v, ts: 4000, s: 0 })));
+  await until(() => env.triggers.length === 2);
+  assert.deepEqual(env.triggers.map(trigger => trigger.args[1].state), [false, true]);
+  await contact.onDeleted();
+  assert.equal(connection.closed, false);
+  assert.equal(connection.watchers.size, 3);
+  assert.ok(env.events.some(event => event.name === 'srh_removed' && event.data === contact.getData().id));
+  await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 30, ts: 5000, s: 0 });
+  await until(() => env.triggers.length === 3);
+  await Promise.all(others.map(device => device.onDeleted()));
+  assert.equal(connection.closed, true);
+  assert.equal(connection.retryTimer, null);
+});
+
+test('SWDM connection edits, rename and shutdown preserve identity, publish diagnostics and clean up clients', async t => {
+  const env = await setup(t, SwdmDriver);
+  const device = await addSwdm(env);
+  const data = { ...device.getData() };
+  const saved = await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
+  assert.equal(saved.found, 4);
+  await until(() => device.getAvailable());
+  await device.updates;
+  assert.deepEqual(device.getData(), data);
+  assert.deepEqual(env.triggers, []);
+  const events = env.events.length;
+  await device.onRenamed();
+  assert.equal(env.events.length, events + 1);
+  await assert.rejects(env.app.deleteConnection('fixture-ccu'), /errors.in_use/);
+  const connection = env.app.connections.get('fixture-ccu');
+  await device.onUninit();
+  assert.equal(env.app.devices.size, 0);
+  assert.equal(connection.closed, true);
+  assert.equal(connection.watchers.size, 0);
+  await env.app.deleteConnection('fixture-ccu');
+});
+
+test('SWDM deletion stops pending and queued transitions; missing stored state reports the localized error', async t => {
+  const env = await setup(t, SwdmDriver);
+  const device = await addSwdm(env);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  t.after(release);
+  let writing = false;
+  const write = device.setCapabilityValue.bind(device);
+  device.setCapabilityValue = async (capability, value) => {
+    if (capability === 'alarm_contact') { writing = true; await gate; }
+    await write(capability, value);
+  };
+  await Promise.all([1, 0, 1].map(v => env.publish(swdm.topic('STATE'), { v, ts: 2000, s: 0 })));
+  await until(() => writing);
+  const deletion = device.onDeleted();
+  release();
+  await deletion;
+  await device.restartConnection();
+  assert.deepEqual(env.triggers, []);
+  assert.equal(env.app.devices.size, 0);
+  assert.equal(env.app.connections.get('fixture-ccu').closed, true);
+  const incomplete = new SwdmDevice(env.homey, env.driver, device.getData(), { points: [] });
+  await incomplete.onInit();
+  assert.equal(incomplete.getAvailable(), false);
+  assert.equal(incomplete.describe().reason, 'errors.no_contact');
   await incomplete.onDeleted();
 });
