@@ -10,12 +10,12 @@
   ],
   "brandColor": "#0080A7",
   "name": {
-    "en": "HomeMatic",
-    "pl": "HomeMatic"
+    "en": "HomeMatic CCU",
+    "pl": "HomeMatic CCU"
   },
   "description": {
-    "en": "HomeMatic sensors through CCU-Jack",
-    "pl": "Czujniki HomeMatic przez CCU-Jack"
+    "en": "HomeMatic devices through CCU-Jack",
+    "pl": "Urządzenia HomeMatic przez CCU-Jack"
   },
   "category": [
     "appliances"
@@ -46,6 +46,10 @@
     "name": "Joker"
   },
   "api": {
+    "discoverCcus": {
+      "method": "POST",
+      "path": "/discovery"
+    },
     "getConnections": {
       "method": "GET",
       "path": "/connections"

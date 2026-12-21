@@ -60,6 +60,31 @@ status message as well.
 
 ## UI and configuration
 
+`lib/ccu-jack/discovery.js` provides one shared, user-initiated eQ-3 UDP scan for
+all four pairing screens and the authenticated `POST /discovery` settings API.
+The five-second operation binds an ephemeral IPv4 port, broadcasts a numeric-byte
+probe to UDP 43439, validates reply headers, CCU3 types, serials and source addresses,
+and deduplicates serial/address pairs. Responses are limited to 1024 bytes and
+128 candidates. Concurrent callers share the active scan. Timeouts, bind/send
+errors and app shutdown close the socket; no background discovery is scheduled.
+No credentials or CCU process data are exchanged by the scanner.
+
+Discovery produces draft URL suggestions, not saved configurations. New
+connections use HTTPS 2122 and MQTTS 8883; existing connections keep their schemes,
+ports and REST paths. The MQTT hostname changes only when it matched the previous
+REST hostname. Selecting a result fills the form without changing credentials or
+CA trust. The usual REST/MQTT validation must pass before saving or reconnecting.
+TLS certificate and hostname verification remain enabled.
+
+Configurations optionally store `ccuSerial` alongside their persistent random ID.
+Rediscovery filters by that serial and rejects multiple addresses claiming it.
+Older manual connections can associate a serial on the next explicit save.
+An established serial cannot be replaced or cleared by editing the connection;
+a different controller needs a new connection. Discovery serials are unauthenticated
+network claims. Endpoints are never replaced automatically and no saved credentials
+are sent to suggestions during discovery. Pairing identities remain connection ID
+plus sensor serial, so saving a changed address preserves paired devices.
+
 Native read-only capabilities show handle position, four illuminance values,
 outdoor temperature and humidity, or contact state, plus estimated battery,
 low battery, voltage and device RSSI. SRH and SWDM-2 also show optional tamper.
@@ -117,7 +142,21 @@ any transmission delay/debounce need verification on actual hardware.
 
 The browser gets one snapshot via the authenticated app API and subsequent values
 through Homey realtime events, without polling. The legacy `srh_device` and
-`srh_removed` event names serve all four models; diagnostics include the model ID. Values/names are rendered as text.
+`srh_removed` event names serve all four models; diagnostics include the model ID
+and capabilities computed by the model's validated state. Compact sensor cards
+use those capabilities rather than converting raw process values in the browser,
+so quality/status gating also applies to the summary. Values/names are rendered
+as text. Unknown readings stay unknown; raw stale values remain in the details.
+
+Settings have two accessible tabs in this order: CCU connections, Live sensors.
+Tabs only hide/show their existing panels, so drafts and realtime listeners remain
+intact and switching does not request a new snapshot. The active tab name is the
+only value stored in browser localStorage; storage failures fall back to the
+connections tab. Arrow keys, Home and End support keyboard navigation. The form
+groups controller details, endpoint URLs and credentials/CA trust, with longer
+instructions in a native details element. Sensor datapoint tables are also native
+details elements; updates preserve the same details/summary nodes, their expanded
+state and keyboard focus. Initial load errors appear outside both panels.
 
 Saved CCU configurations use random persistent IDs. Secrets reside only in app
 settings and are redacted from configuration API responses and pairing results.
@@ -168,6 +207,6 @@ for the transition value; standard capability cards remain controlled by Homey.
 - [Homey app API/realtime](https://apps.developer.homey.app/advanced/web-api)
 
 Add other model-specific mappings and tests in separate increments. Do not restore
-XML-API polling, the old UDP discovery protocol, LAST_CHANGE variables or inferred
-Boolean inversions. Existing devices from the differently named reference app
+XML-API polling, LAST_CHANGE variables or inferred Boolean inversions. The bounded
+UDP discovery exception locates controllers only. Existing devices from the differently named reference app
 need new pairing; no migration is implemented.

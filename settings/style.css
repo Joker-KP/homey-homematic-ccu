@@ -1,14 +1,59 @@
 body { padding-bottom: 24px; }
+[hidden] { display: none !important; }
 section { margin-bottom: 28px; }
-h2 { font-size: 18px; margin: 20px 0 12px; }
-.buttons { display: flex; gap: 12px; flex-wrap: wrap; }
-.device { border: 1px solid #8885; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
-.device h3 { margin: 0 0 6px; }
-.device p { margin: 6px 0 12px; }
+h2 { font-size: 18px; margin: 20px 0 8px; }
+.section-description { margin: 0 0 20px; }
+.settings-tabs { display: flex; gap: 8px; border-bottom: 1px solid #8885; margin-top: 20px; }
+.settings-tabs [role="tab"] { flex: 1; min-height: 48px; padding: 12px 8px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.settings-tabs [aria-selected="true"] { border-bottom-color: #0080a7; background: #0080a714; }
+button:focus-visible, summary:focus-visible, [role="tabpanel"]:focus-visible { outline: 2px solid #0080a7; outline-offset: 3px; }
+.settings-group { min-width: 0; margin: 0 0 20px; padding: 16px; border: 1px solid #8885; border-radius: 12px; }
+.settings-group legend { padding: 0 8px; font-size: 16px; font-weight: 600; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.form-grid > * { min-width: 0; }
+.homey-form-input, .homey-form-select, textarea { box-sizing: border-box; max-width: 100%; }
+#ccu-results { margin-top: 16px; }
+#use-ccu { margin-top: 12px; }
+.form-actions { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.danger-zone { border-left: 1px solid #8885; padding-left: 24px; }
+#delete { color: #b83030; }
+details { min-width: 0; }
+summary { min-height: 44px; box-sizing: border-box; padding: 12px 0; cursor: pointer; font-weight: 600; }
+.connection-help p { margin: 0 0 12px; line-height: 1.5; }
+.empty-state { border: 1px dashed #8888; border-radius: 12px; padding: 20px; }
+.empty-state p { margin: 0 0 16px; }
+.device { border: 1px solid #8885; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.device-header { display: flex; gap: 8px 16px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.device h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.device-model { font-size: 12px; opacity: .75; }
+.device-health { margin: 8px 0 16px; overflow-wrap: anywhere; }
+.device-health::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+.device-health.is-available::before { background: #21865a; }
+.device-health.is-unavailable::before { background: #b83030; }
+.device-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 16px; margin: 0 0 16px; }
+.device-summary dt { font-size: 12px; margin-bottom: 4px; opacity: .8; }
+.device-summary dd { margin: 0; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+.device-summary .unknown { opacity: .6; }
+.datapoint-details { border-top: 1px solid #8885; }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 12px; }
 th, td { padding: 8px; border-bottom: 1px solid #8884; text-align: left; vertical-align: top; }
 td { overflow-wrap: anywhere; max-width: 260px; }
 .stale { opacity: .6; }
+.invalid td:nth-child(4) { font-weight: 600; }
 textarea { width: 100%; font-family: monospace; }
-#status { white-space: pre-wrap; }
+#status, #page-status { white-space: pre-wrap; overflow-wrap: anywhere; }
+#page-status:empty { display: none; }
+@media (max-width: 540px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .settings-group { padding: 12px; }
+  .form-actions { display: block; }
+  #save { width: 100%; }
+  .danger-zone { margin-top: 20px; padding: 16px 0 0; border-left: 0; border-top: 1px solid #8885; }
+  .device { padding: 12px; }
+}
+@media (prefers-color-scheme: dark) {
+  .settings-tabs [aria-selected="true"] { border-bottom-color: #69d6f1; }
+  button:focus-visible, summary:focus-visible, [role="tabpanel"]:focus-visible { outline-color: #69d6f1; }
+  #delete { color: #ff9393; }
+}

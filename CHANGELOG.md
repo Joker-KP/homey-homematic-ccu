@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Rename the app to HomeMatic CCU and update its English/Polish description to
+  describe HomeMatic devices through CCU-Jack.
+
+- Split app settings into CCU connections and Live sensors tabs, with connections
+  first, keyboard navigation, remembered selection and preserved form drafts.
+- Group connection fields and collapse help; show compact validated sensor cards
+  with datapoint tables that stay expanded during live updates.
+
+- Add user-initiated CCU3 discovery to all four pairing screens and app settings.
+  Fill editable URL suggestions without sending credentials or changing live connections.
+- Rediscover saved CCUs by serial and retain connection/device identities after
+  explicit REST/MQTT validation. Preserve custom ports, paths and external brokers.
+- Bound shared UDP scans, validate responses, clean up sockets, and cover discovery,
+  rediscovery and manual fallback with localhost and UI fixtures.
+
 ## 0.9.0 — 2026-12-21
 
 - Move model-specific state validation and conversion into each driver's state.js;

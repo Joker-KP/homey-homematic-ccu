@@ -32,7 +32,10 @@
     "request": "The request could not be completed.",
     "no_illumination": "The four illumination datapoints were not discovered. Remove and pair the device again.",
     "no_climate": "The temperature and humidity datapoints were not discovered. Remove and pair the device again.",
-    "no_contact": "No supported contact STATE datapoint was discovered. Remove and pair the device again."
+    "no_contact": "No supported contact STATE datapoint was discovered. Remove and pair the device again.",
+    "discovery": "Cannot search for CCUs. Check local network access or enter the connection manually.",
+    "discovery_ambiguous": "More than one address reported the same CCU serial. Check the network and enter the connection manually.",
+    "ccu_mismatch": "This connection belongs to another CCU serial. Add a separate connection for a different CCU."
   },
   "setup": {
     "title": "CCU-Jack connections",
@@ -54,12 +57,22 @@
     "save": "Test and save",
     "delete": "Delete connection",
     "confirm_delete": "Delete this CCU-Jack connection?",
-    "saved": "Connection saved. Found __count__ supported sensors. Add them through Homey’s Add Device screen."
+    "saved": "Connection saved. Found __count__ supported sensors. Add them through Homey’s Add Device screen.",
+    "find_ccus": "Find CCUs",
+    "rediscover_ccu": "Rediscover CCU",
+    "discovery_hint": "Find CCU3 controllers on the same local network. You can also enter the URLs manually. For an older connection without a saved CCU serial, select the correct controller once.",
+    "discovered_ccus": "Discovered CCUs",
+    "use_ccu": "Use selected CCU",
+    "ccu_serial": "CCU serial (from discovery, optional)",
+    "searching_ccus": "Searching for CCUs…",
+    "ccus_found": "Found __count__ CCUs. Select your controller, then choose Use selected CCU.",
+    "ccus_empty": "No matching CCU found. Check the network and firewall, retry, or enter the URLs manually.",
+    "ccu_selected": "Connection details filled in. Check the URLs, credentials and CA certificate, then test and save. CCU-Jack access has not been checked yet; the hostname or IP must be covered by its server certificate."
   },
   "settings": {
-    "subtitle": "Live sensor values and CCU-Jack connections",
+    "subtitle": "CCU connections and live sensor values",
     "devices": "Sensors",
-    "empty": "No paired sensors yet. Add a connection below, then add a HomeMatic HmIP-SRH, HmIP-SLO, HmIP-STHO-A or HmIP-SWDM-2 device in Homey.",
+    "empty": "No paired sensors yet. Configure a CCU connection, then add a HomeMatic sensor in Homey.",
     "online": "Available",
     "datapoint": "Channel / value",
     "value": "Value",
@@ -68,6 +81,28 @@
     "updated": "Reported at",
     "stale": "Waiting / last known",
     "invalid": "Invalid report",
-    "good": "Good"
+    "good": "Good",
+    "connections_tab": "CCU connections",
+    "devices_tab": "Live sensors",
+    "navigation": "Settings sections",
+    "connections_description": "Configure connections to your CCU controllers through CCU-Jack.",
+    "controller_group": "Controller",
+    "endpoints_group": "Service URLs",
+    "credentials_group": "Sign-in and certificate",
+    "ca_short_hint": "CA certificate used to verify the CCU-Jack server.",
+    "connection_help": "Connection help",
+    "devices_description": "Current sensor readings. Expand a sensor to inspect all its datapoints.",
+    "go_connections": "Go to CCU connections",
+    "all_datapoints": "All datapoints (__count__)",
+    "unknown_value": "No current value",
+    "handle": "Handle position",
+    "contact": "Contact state",
+    "temperature": "Temperature",
+    "humidity": "Humidity",
+    "illumination_current": "Current illuminance",
+    "illumination_average": "Average illuminance",
+    "illumination_lowest": "Lowest illuminance",
+    "illumination_highest": "Highest illuminance",
+    "battery_estimate": "Battery (estimated)"
   }
 }

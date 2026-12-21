@@ -5,13 +5,70 @@ function onHomeyReady(Homey) {
   const status = document.getElementById('status');
   const save = document.getElementById('save');
   const remove = document.getElementById('delete');
-  const fields = ['name', 'restUrl', 'mqttUrl', 'username', 'password', 'ca'];
+  const find = document.getElementById('find-ccus');
+  const use = document.getElementById('use-ccu');
+  const discovered = document.getElementById('discovered-ccu');
+  const fields = ['name', 'restUrl', 'mqttUrl', 'username', 'password', 'ca', 'ccuSerial'];
   const devices = new Map();
   let connections = [];
+  let candidates = [];
+  let discoveryVersion = 0;
   const api = (method, path, body = null) => new Promise((resolve, reject) => {
     Homey.api(method, path, body, (error, value) => error ? reject(error) : resolve(value));
   });
   const errorText = error => error.message || String(error);
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const tabPreference = 'homematic.settings.tab';
+  const metrics = {
+    'HmIP-SRH': [['homematic_rhs_state', 'handle', 'handle']],
+    'HmIP-SLO': [
+      ['measure_luminance.current', 'illumination_current', 'lx'],
+      ['measure_luminance.average', 'illumination_average', 'lx'],
+      ['measure_luminance.lowest', 'illumination_lowest', 'lx'],
+      ['measure_luminance.highest', 'illumination_highest', 'lx'],
+    ],
+    'HmIP-STHO-A': [['measure_temperature', 'temperature', '°C'], ['measure_humidity', 'humidity', '%']],
+    'HmIP-SWDM-2': [['alarm_contact', 'contact', 'contact']],
+  };
+
+  function activateTab(panel, remember = false) {
+    for (const tab of tabs) {
+      const selected = tab.dataset.panel === panel;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+    }
+    if (remember) {
+      try { window.localStorage.setItem(tabPreference, panel); } catch { /* Storage can be disabled. */ }
+    }
+  }
+
+  document.querySelector('[role="tablist"]').setAttribute('aria-label', Homey.__('settings.navigation'));
+  for (const tab of tabs) {
+    tab.textContent = Homey.__(`settings.${tab.dataset.panel}_tab`);
+    tab.addEventListener('click', () => activateTab(tab.dataset.panel, true));
+    tab.addEventListener('keydown', event => {
+      let next;
+      const index = tabs.indexOf(tab);
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      activateTab(tabs[next].dataset.panel, true);
+      tabs[next].focus();
+    });
+  }
+  let initialTab = 'connections';
+  try {
+    if (window.localStorage.getItem(tabPreference) === 'devices') initialTab = 'devices';
+  } catch { /* The connections tab is the default when storage is unavailable. */ }
+  activateTab(initialTab);
+  document.getElementById('go-connections').addEventListener('click', () => {
+    activateTab('connections', true);
+    document.getElementById('connections-tab').focus();
+  });
 
   function receiveDevice(device) {
     if ((devices.get(device.id)?.revision || 0) > (device.revision || 0)) return;
@@ -20,11 +77,56 @@ function onHomeyReady(Homey) {
   }
 
   function edit() {
+    discoveryVersion++;
+    candidates = [];
+    discovered.replaceChildren();
+    document.getElementById('ccu-results').hidden = true;
     const config = connections.find(item => item.id === select.value) || {};
     for (const field of fields) document.getElementById(field).value = config[field] || '';
     document.getElementById('clearPassword').checked = false;
     remove.disabled = !select.value;
+    find.textContent = Homey.__(config.ccuSerial ? 'setup.rediscover_ccu' : 'setup.find_ccus');
+    status.textContent = '';
   }
+
+  function busy(value) {
+    for (const control of [save, remove, find, use, select]) control.disabled = value;
+    remove.disabled = value || !select.value;
+  }
+
+  find.addEventListener('click', async () => {
+    const version = ++discoveryVersion;
+    busy(true);
+    status.textContent = Homey.__('setup.searching_ccus');
+    try {
+      const results = await api('POST', '/discovery', { connectionId: select.value || undefined });
+      if (version !== discoveryVersion) return;
+      candidates = results;
+      discovered.replaceChildren();
+      for (const [index, ccu] of candidates.entries()) {
+        const option = document.createElement('option');
+        option.value = String(index);
+        option.textContent = `${ccu.type} · ${ccu.serial} · ${ccu.address}`;
+        discovered.append(option);
+      }
+      document.getElementById('ccu-results').hidden = candidates.length === 0;
+      status.textContent = Homey.__(candidates.length ? 'setup.ccus_found' : 'setup.ccus_empty', { count: candidates.length });
+    } catch (error) {
+      if (version === discoveryVersion) {
+        candidates = [];
+        document.getElementById('ccu-results').hidden = true;
+        status.textContent = errorText(error);
+      }
+    } finally { busy(false); }
+  });
+
+  use.addEventListener('click', () => {
+    const ccu = candidates[Number(discovered.value)];
+    if (!ccu) return;
+    for (const key of ['restUrl', 'mqttUrl', 'ccuSerial']) document.getElementById(key).value = ccu[key];
+    if (!document.getElementById('name').value) document.getElementById('name').value = ccu.name;
+    status.textContent = Homey.__('setup.ccu_selected');
+  });
 
   async function loadConnections(id = select.value) {
     connections = await api('GET', '/connections');
@@ -32,7 +134,7 @@ function onHomeyReady(Homey) {
     for (const config of [{ id: '', name: Homey.__('setup.new_connection') }, ...connections]) {
       const option = document.createElement('option');
       option.value = config.id;
-      option.textContent = config.name;
+      option.textContent = config.id ? `${config.name} · ${new URL(config.restUrl).host}` : config.name;
       select.append(option);
     }
     select.value = id;
@@ -45,29 +147,74 @@ function onHomeyReady(Homey) {
       container = document.createElement('article');
       container.className = 'device';
       container.dataset.id = device.id;
+      const header = document.createElement('div');
+      header.className = 'device-header';
+      header.append(document.createElement('h3'));
+      const model = document.createElement('span');
+      model.className = 'device-model';
+      header.append(model);
+      const health = document.createElement('p');
+      health.className = 'device-health';
+      const overview = document.createElement('dl');
+      overview.className = 'device-summary';
+      const details = document.createElement('details');
+      details.className = 'datapoint-details';
+      const summary = document.createElement('summary');
+      const scroll = document.createElement('div');
+      scroll.className = 'table-scroll';
+      const table = document.createElement('table');
+      const row = table.createTHead().insertRow();
+      for (const key of ['datapoint', 'value', 'unit', 'quality', 'updated']) {
+        const cell = document.createElement('th');
+        cell.scope = 'col';
+        cell.textContent = Homey.__(`settings.${key}`);
+        row.append(cell);
+      }
+      table.createTBody();
+      scroll.append(table);
+      details.append(summary, scroll);
+      container.append(header, health, overview, details);
       document.getElementById('devices').append(container);
     }
-    const heading = document.createElement('h3');
-    heading.textContent = device.name;
-    const health = document.createElement('p');
+    container.querySelector('h3').textContent = device.name;
+    container.querySelector('.device-model').textContent = device.model || '';
+    const health = container.querySelector('.device-health');
     const reason = device.available ? 'settings.online' : (device.reason || 'device.connecting');
     health.textContent = `${device.serial} · ${Homey.__(reason, { code: device.errorCode })}`;
-    const scroll = document.createElement('div');
-    scroll.className = 'table-scroll';
-    const table = document.createElement('table');
-    const row = table.createTHead().insertRow();
-    for (const key of ['datapoint', 'value', 'unit', 'quality', 'updated']) {
-      const cell = document.createElement('th');
-      cell.scope = 'col';
-      cell.textContent = Homey.__(`settings.${key}`);
-      row.append(cell);
+    health.className = `device-health ${device.available ? 'is-available' : 'is-unavailable'}`;
+    const overview = container.querySelector('.device-summary');
+    overview.replaceChildren();
+    const readings = metrics[device.model] || [];
+    for (const [capability, label, unit] of [...readings, ['measure_battery', 'battery_estimate', '%']]) {
+      const value = device.capabilities?.[capability];
+      let text = null;
+      if (unit === 'handle' && ['0', '1', '2'].includes(value)) text = Homey.__(`states.${value}`);
+      else if (unit === 'contact' && typeof value === 'boolean') text = Homey.__(`states.${value ? '2' : '0'}`);
+      else if (!['handle', 'contact'].includes(unit) && typeof value === 'number'
+        && Number.isFinite(value)) text = `${value.toLocaleString()} ${unit}`;
+      const item = document.createElement('div');
+      item.dataset.capability = capability;
+      const name = document.createElement('dt');
+      name.textContent = Homey.__(`settings.${label}`);
+      const reading = document.createElement('dd');
+      reading.textContent = text ?? '—';
+      if (text === null) {
+        reading.className = 'unknown';
+        reading.title = Homey.__('settings.unknown_value');
+        reading.setAttribute('aria-label', Homey.__('settings.unknown_value'));
+      }
+      item.append(name, reading);
+      overview.append(item);
     }
-    const body = table.createTBody();
+    const body = container.querySelector('tbody');
+    body.replaceChildren();
     const points = [...device.datapoints].sort((a, b) => Number(a.channel) - Number(b.channel) || a.id.localeCompare(b.id));
+    container.querySelector('summary').textContent = Homey.__('settings.all_datapoints', { count: points.length });
     for (const point of points) {
       const tr = body.insertRow();
       tr.title = point.title;
       if (!point.current) tr.className = 'stale';
+      if (point.invalid) tr.classList.add('invalid');
       const value = point.pv ? JSON.stringify(point.pv.v) : '—';
       const quality = !point.current ? Homey.__('settings.stale')
         : point.invalid ? Homey.__('settings.invalid') : point.pv?.s === 0 ? Homey.__('settings.good') : String(point.pv?.s);
@@ -76,16 +223,13 @@ function onHomeyReady(Homey) {
         tr.insertCell().textContent = text;
       }
     }
-    scroll.append(table);
-    container.replaceChildren(heading, health, scroll);
     document.getElementById('empty').hidden = devices.size > 0;
   }
 
   select.addEventListener('change', edit);
   document.getElementById('connection-form').addEventListener('submit', async event => {
     event.preventDefault();
-    save.disabled = true;
-    remove.disabled = true;
+    busy(true);
     status.textContent = Homey.__('setup.testing');
     try {
       const body = { id: select.value || undefined, clearPassword: document.getElementById('clearPassword').checked };
@@ -94,19 +238,18 @@ function onHomeyReady(Homey) {
       await loadConnections(result.id);
       status.textContent = Homey.__('setup.saved', { count: result.found });
     } catch (error) { status.textContent = errorText(error); }
-    finally { save.disabled = false; remove.disabled = !select.value; }
+    finally { busy(false); }
   });
   remove.addEventListener('click', () => {
     Homey.confirm(Homey.__('setup.confirm_delete'), async (error, confirmed) => {
       if (error || !confirmed) return;
-      save.disabled = true;
-      remove.disabled = true;
+      busy(true);
       try {
         await api('DELETE', `/connections/${encodeURIComponent(select.value)}`);
         await loadConnections('');
         status.textContent = '';
       } catch (error) { status.textContent = errorText(error); }
-      finally { save.disabled = false; remove.disabled = !select.value; }
+      finally { busy(false); }
     });
   });
   Homey.on('srh_device', receiveDevice);
@@ -120,5 +263,5 @@ function onHomeyReady(Homey) {
   Homey.ready();
   Promise.all([loadConnections(), api('GET', '/devices').then(result => {
     for (const device of result) receiveDevice(device);
-  })]).catch(error => { status.textContent = errorText(error); });
+  })]).catch(error => { document.getElementById('page-status').textContent = errorText(error); });
 }

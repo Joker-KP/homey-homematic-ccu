@@ -2,7 +2,8 @@
 
 const Homey = require('homey');
 const { randomUUID } = require('node:crypto');
-const { normalizeConfig, publicConfig } = require('./lib/ccu-jack/config');
+const { normalizeConfig, publicConfig, discoverySuggestion } = require('./lib/ccu-jack/config');
+const { CcuDiscovery } = require('./lib/ccu-jack/discovery');
 const VeapClient = require('./lib/ccu-jack/veap');
 const JackConnection = require('./lib/ccu-jack/connection');
 
@@ -13,7 +14,8 @@ module.exports = class HomeMaticApp extends Homey.App {
     this.configQueue = Promise.resolve();
     this.stopping = false;
     this.revision = 0;
-    this.log('HomeMatic initialized');
+    this.discovery = new CcuDiscovery();
+    this.log('HomeMatic CCU initialized');
   }
 
   configs() {
@@ -30,13 +32,28 @@ module.exports = class HomeMaticApp extends Homey.App {
     return config;
   }
 
+  async discoverCcus(connectionId) {
+    if (this.stopping) throw new Error('errors.discovery');
+    const previous = connectionId ? this.getConfig(connectionId) : null;
+    const results = await this.discovery.scan();
+    const candidates = previous?.ccuSerial
+      ? results.filter(ccu => ccu.serial === previous.ccuSerial) : results;
+    const serials = new Set(candidates.map(ccu => ccu.serial));
+    if (serials.size !== candidates.length) throw new Error('errors.discovery_ambiguous');
+    return candidates.map(ccu => discoverySuggestion(ccu, previous));
+  }
+
   async saveConnection(input) {
     const save = async () => {
       const previous = input.id ? this.getConfig(input.id) : null;
       const config = normalizeConfig({
         ...input,
+        ccuSerial: input.ccuSerial ?? previous?.ccuSerial,
         password: input.clearPassword ? '' : (input.password || previous?.password || ''),
       });
+      if (previous?.ccuSerial && config.ccuSerial !== previous.ccuSerial) {
+        throw new Error('errors.ccu_mismatch');
+      }
       // Check both transports before saving credentials or disrupting devices.
       const inventory = await new VeapClient(config).discover();
       await new JackConnection(config).probe();
@@ -91,6 +108,7 @@ module.exports = class HomeMaticApp extends Homey.App {
 
   async onUninit() {
     this.stopping = true;
+    this.discovery.close();
     for (const device of this.devices) device.stopConnection();
     for (const connection of this.connections.values()) connection.close();
     this.connections.clear();

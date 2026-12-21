@@ -3,6 +3,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const { EventEmitter } = require('node:events');
+const { CcuDiscovery } = require('../lib/ccu-jack/discovery');
 const { fixtures, until } = require('./helpers');
 const { points, serial, values, topic } = require('./fixtures/srh');
 const slo = require('./fixtures/slo');
@@ -131,6 +133,7 @@ test('device writes are ordered before both Flow triggers; reconnect/configurati
   await device.updates;
   assert.equal(device.hasCapability('measure_signal_strength.ccu'), false);
   assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);
+  assert.equal(device.describe().capabilities.homematic_rhs_state, '0');
   assert.deepEqual(env.triggers, []);
   for (const [v, ts] of [[2, 2000], [1, 2000], [0, 2001]]) await env.publish(topic('STATE'), { v, ts, s: 0 });
   await until(() => env.triggers.length === 6);
@@ -291,6 +294,83 @@ test('connection editing never returns stored passwords and preserves them unles
   assert.equal(app.getConfig('fixture-ccu').password, '');
 });
 
+test('CCU discovery routes expose suggestions without credentials or connection changes and filter saved serials', async t => {
+  const { app, driver, config, requests } = await setup(t);
+  const api = require('../api');
+  const ccus = [
+    { type: 'eQ3-HmIP-CCU3-App', serial: 'TESTCCU001', address: '192.0.2.10' },
+    { type: 'eQ3-HmIP-CCU3-App', serial: 'TESTCCU002', address: '192.0.2.20' },
+  ];
+  let scans = 0;
+  app.discovery.scan = async () => { scans++; return ccus; };
+  const handlers = new Map();
+  await driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
+  const before = structuredClone(app.configs());
+  const paired = await handlers.get('discover_ccus')();
+  assert.equal(paired.length, 2);
+  assert.equal(paired[0].restUrl, 'https://192.0.2.10:2122');
+  assert.deepEqual(app.configs(), before);
+  assert.equal(requests.length, 0);
+  await app.saveConnection({ ...config, id: 'fixture-ccu', ccuSerial: 'TESTCCU001',
+    username: 'fixture-user', password: 'fixture-secret' });
+  const saved = app.getConfig('fixture-ccu');
+  const requestCount = requests.length;
+  const suggestions = await api.discoverCcus({ homey: app.homey, body: { connectionId: 'fixture-ccu' } });
+  assert.equal(suggestions.length, 1);
+  assert.equal(suggestions[0].ccuSerial, 'TESTCCU001');
+  assert.equal(new URL(suggestions[0].restUrl).port, new URL(config.restUrl).port);
+  assert.equal(Object.hasOwn(suggestions[0], 'password'), false);
+  assert.equal(Object.hasOwn(suggestions[0], 'username'), false);
+  assert.equal(requests.length, requestCount);
+  assert.equal(app.getConfig('fixture-ccu'), saved);
+  const scanCount = scans;
+  await assert.rejects(api.discoverCcus({ homey: app.homey, body: { connectionId: 1 } }), /errors.config/);
+  await assert.rejects(app.discoverCcus('missing'), /errors.connection_missing/);
+  assert.equal(scans, scanCount);
+  ccus[0].serial = 'ANOTHERCCU';
+  assert.deepEqual(await app.discoverCcus('fixture-ccu'), []);
+  app.discovery.scan = async () => { throw new Error('errors.discovery'); };
+  await assert.rejects(handlers.get('discover_ccus')(), /errors.discovery/);
+  await assert.rejects(api.discoverCcus({ homey: app.homey }), /errors.discovery/);
+});
+
+test('rediscovery rejects conflicting serials and connection validation preserves identity and secrets', async t => {
+  const { app, config } = await setup(t);
+  const ccu = { type: 'eQ3-HmIP-CCU3-App', serial: 'TESTCCU001', address: '192.0.2.10' };
+  app.discovery.scan = async () => [ccu, { ...ccu, address: '192.0.2.11' }];
+  await assert.rejects(app.discoverCcus(), /errors.discovery_ambiguous/);
+  await app.saveConnection({ ...config, id: 'fixture-ccu', ccuSerial: ccu.serial,
+    username: 'fixture-user', password: 'fixture-secret' });
+  await assert.rejects(app.discoverCcus('fixture-ccu'), /errors.discovery_ambiguous/);
+  const saved = app.getConfig('fixture-ccu');
+  await assert.rejects(app.saveConnection({ ...config, username: 'fixture-user', id: 'fixture-ccu',
+    ccuSerial: 'OTHERCCU' }), /errors.ccu_mismatch/);
+  await assert.rejects(app.saveConnection({ ...config, username: 'fixture-user', id: 'fixture-ccu',
+    restUrl: 'http://127.0.0.1:1' }), /errors.http/);
+  assert.equal(app.getConfig('fixture-ccu'), saved);
+  await app.saveConnection({ ...config, id: 'fixture-ccu', password: '', username: 'fixture-user' });
+  assert.equal(app.getConfig('fixture-ccu').ccuSerial, ccu.serial);
+  assert.equal(app.getConfig('fixture-ccu').password, 'fixture-secret');
+  assert.equal(app.getConfig('fixture-ccu').id, 'fixture-ccu');
+});
+
+test('app shutdown cancels in-flight discovery requests and closes the shared socket', async t => {
+  const { app } = await setup(t);
+  const socket = new EventEmitter();
+  socket.bind = (port, address, callback) => callback();
+  socket.setBroadcast = () => {};
+  socket.send = (message, port, address, callback) => callback();
+  socket.close = callback => { socket.closed = true; callback(); };
+  app.discovery.close();
+  app.discovery = new CcuDiscovery({ createSocket: () => socket });
+  const pending = assert.rejects(app.discoverCcus(), /errors.discovery/);
+  await app.onUninit();
+  await pending;
+  assert.equal(socket.closed, true);
+  assert.equal(app.discovery.active, null);
+  await assert.rejects(app.discoverCcus(), /errors.discovery/);
+});
+
 test('deleting during a pending capability write cannot trigger Flows or restart an orphan client', async t => {
   const env = await setup(t);
   for (const [topic, pv] of Object.entries(values)) await env.publish(topic, pv);
@@ -366,6 +446,7 @@ test('SLO MQTT updates all four capabilities before their Flow cards; duplicates
   assert.equal(device.getCapabilityValue('measure_luminance.current'), 0);
   assert.equal(device.getCapabilityValue('measure_battery'), 80);
   assert.equal(device.describe().model, 'HmIP-SLO');
+  assert.equal(device.describe().capabilities['measure_luminance.current'], 0);
   assert.equal(device.describe().datapoints.length, slo.points.length);
   for (const [id, metric] of Object.entries(require('../drivers/HmIP-SLO/state').ILLUMINATION)) {
     await env.publish(slo.topic(id), { v: 300.5, ts: 2000, s: 0 });
@@ -377,6 +458,7 @@ test('SLO MQTT updates all four capabilities before their Flow cards; duplicates
   assert.equal(env.triggers.length, 4);
   await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 'bad', ts: 3000, s: 0 });
   await until(() => device.getCapabilityValue('measure_luminance.current') === null);
+  assert.equal(device.describe().capabilities['measure_luminance.current'], null);
   assert.equal(device.getAvailable(), true);
   await env.publish(slo.topic('CURRENT_ILLUMINATION'), { v: 400, ts: 3001, s: 0 });
   await until(() => device.getCapabilityValue('measure_luminance.current') === 400);
@@ -538,6 +620,7 @@ test('STHO MQTT updates native values and diagnostics, skips repeated writes and
   assert.equal(device.getCapabilityValue('measure_voltage'), 2.85);
   assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);
   assert.equal(device.describe().model, 'HmIP-STHO-A');
+  assert.equal(device.describe().capabilities.measure_temperature, -5.3);
   assert.equal(device.describe().datapoints.length, stho.points.length);
   const writes = [];
   const write = device.setCapabilityValue.bind(device);
@@ -553,6 +636,7 @@ test('STHO MQTT updates native values and diagnostics, skips repeated writes and
   await until(() => device.getCapabilityValue('measure_humidity') === 99);
   await env.publish(stho.topic('ACTUAL_TEMPERATURE'), { v: 'bad', ts: 3000, s: 0 });
   await until(() => device.getCapabilityValue('measure_temperature') === null && !device.getAvailable());
+  assert.equal(device.describe().capabilities.measure_temperature, null);
   assert.equal(device.describe().reason, 'device.state_missing');
   assert.equal(device.getCapabilityValue('measure_humidity'), 99);
   await env.publish(stho.topic('ACTUAL_TEMPERATURE'), { v: 1.2, ts: 3001, s: 0 });
@@ -797,6 +881,7 @@ test('SWDM clears invalid state and optional values, distinguishes faults and do
   const device = await addSwdm(env);
   assert.equal(device.getCapabilityValue('measure_battery'), 80);
   assert.equal(device.getCapabilityValue('measure_voltage'), 2.85);
+  assert.equal(device.describe().capabilities.alarm_contact, false);
   assert.equal(device.getCapabilityValue('alarm_battery'), false);
   assert.equal(device.getCapabilityValue('alarm_tamper'), false);
   assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);

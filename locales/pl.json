@@ -32,7 +32,10 @@
     "request": "Nie można wykonać żądania.",
     "no_illumination": "Nie wykryto czterech punktów natężenia oświetlenia. Usuń urządzenie i sparuj je ponownie.",
     "no_climate": "Nie wykryto punktów temperatury i wilgotności. Usuń urządzenie i sparuj je ponownie.",
-    "no_contact": "Nie wykryto obsługiwanego punktu STATE kontaktronu. Usuń urządzenie i sparuj je ponownie."
+    "no_contact": "Nie wykryto obsługiwanego punktu STATE kontaktronu. Usuń urządzenie i sparuj je ponownie.",
+    "discovery": "Nie można wyszukać central CCU. Sprawdź dostęp do sieci lokalnej lub wpisz dane połączenia ręcznie.",
+    "discovery_ambiguous": "Więcej niż jeden adres zgłosił ten sam numer seryjny CCU. Sprawdź sieć i wpisz dane połączenia ręcznie.",
+    "ccu_mismatch": "To połączenie należy do CCU o innym numerze seryjnym. Dla innej centrali dodaj osobne połączenie."
   },
   "setup": {
     "title": "Połączenia CCU-Jack",
@@ -54,12 +57,22 @@
     "save": "Sprawdź i zapisz",
     "delete": "Usuń połączenie",
     "confirm_delete": "Usunąć to połączenie CCU-Jack?",
-    "saved": "Połączenie zapisane. Znaleziono __count__ obsługiwanych czujników. Dodaj je przez ekran dodawania urządzeń Homey."
+    "saved": "Połączenie zapisane. Znaleziono __count__ obsługiwanych czujników. Dodaj je przez ekran dodawania urządzeń Homey.",
+    "find_ccus": "Znajdź centrale CCU",
+    "rediscover_ccu": "Znajdź ponownie CCU",
+    "discovery_hint": "Znajdź centrale CCU3 w tej samej sieci lokalnej. Adresy URL można też wpisać ręcznie. Dla starszego połączenia bez zapisanego numeru seryjnego wybierz właściwą centralę jeden raz.",
+    "discovered_ccus": "Znalezione centrale CCU",
+    "use_ccu": "Użyj wybranej CCU",
+    "ccu_serial": "Numer seryjny CCU (z wyszukiwania, opcjonalny)",
+    "searching_ccus": "Wyszukiwanie central CCU…",
+    "ccus_found": "Znaleziono __count__ central CCU. Wybierz swoją centralę, a następnie Użyj wybranej CCU.",
+    "ccus_empty": "Nie znaleziono pasującej CCU. Sprawdź sieć i zaporę, spróbuj ponownie lub wpisz adresy URL ręcznie.",
+    "ccu_selected": "Dane połączenia zostały uzupełnione. Sprawdź adresy URL, dane logowania i certyfikat CA, a następnie sprawdź i zapisz połączenie. Dostęp do CCU-Jack nie został jeszcze sprawdzony; nazwa hosta lub adres IP muszą być objęte certyfikatem serwera."
   },
   "settings": {
-    "subtitle": "Wartości czujników na żywo i połączenia CCU-Jack",
+    "subtitle": "Połączenia CCU i wartości czujników na żywo",
     "devices": "Czujniki",
-    "empty": "Brak sparowanych czujników. Dodaj połączenie poniżej, a następnie urządzenie HomeMatic HmIP-SRH, HmIP-SLO, HmIP-STHO-A lub HmIP-SWDM-2 w Homey.",
+    "empty": "Nie ma jeszcze sparowanych czujników. Skonfiguruj połączenie z CCU, a następnie dodaj czujnik HomeMatic w Homey.",
     "online": "Dostępny",
     "datapoint": "Kanał / wartość",
     "value": "Wartość",
@@ -68,6 +81,28 @@
     "updated": "Czas zgłoszenia",
     "stale": "Oczekiwanie / ostatnia wartość",
     "invalid": "Niepoprawne dane",
-    "good": "Poprawny"
+    "good": "Poprawny",
+    "connections_tab": "Połączenia CCU",
+    "devices_tab": "Czujniki na żywo",
+    "navigation": "Sekcje ustawień",
+    "connections_description": "Skonfiguruj połączenia z centralami CCU przez CCU-Jack.",
+    "controller_group": "Centrala",
+    "endpoints_group": "Adresy usług",
+    "credentials_group": "Logowanie i certyfikat",
+    "ca_short_hint": "Certyfikat CA używany do weryfikacji serwera CCU-Jack.",
+    "connection_help": "Pomoc dotycząca połączenia",
+    "devices_description": "Aktualne odczyty czujników. Rozwiń wybrany czujnik, aby zobaczyć wszystkie jego punkty danych.",
+    "go_connections": "Przejdź do połączeń CCU",
+    "all_datapoints": "Wszystkie punkty danych (__count__)",
+    "unknown_value": "Brak aktualnej wartości",
+    "handle": "Pozycja klamki",
+    "contact": "Stan kontaktronu",
+    "temperature": "Temperatura",
+    "humidity": "Wilgotność",
+    "illumination_current": "Bieżące natężenie oświetlenia",
+    "illumination_average": "Średnie natężenie oświetlenia",
+    "illumination_lowest": "Najniższe natężenie oświetlenia",
+    "illumination_highest": "Najwyższe natężenie oświetlenia",
+    "battery_estimate": "Bateria (szacunkowo)"
   }
 }

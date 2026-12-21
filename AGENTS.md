@@ -2,7 +2,7 @@
 
 ## Scope
 
-HomeMatic (`com.homematic.ccu`) is a local Homey SDK 3 app for CCU3 devices
+HomeMatic CCU (`com.homematic.ccu`) is a local Homey SDK 3 app for CCU3 devices
 through CCU-Jack. The minimum Homey version is 12.2.0. Use CommonJS JavaScript,
 two-space indentation, single quotes and semicolons. Use Node.js 24+ for the
 current Homey CLI and keep app code compatible with the target Homey runtime.
@@ -42,8 +42,10 @@ Keep `reference/` excluded in both `.gitignore` and `.homeyignore`.
 
 - Receive device datapoints through CCU-Jack MQTT subscriptions.
 - Use VEAP REST for inventory, metadata and explicit state initialization.
-- Do not bring back XML-API polling, LAST_CHANGE variables, inferred Boolean
-  toggles, or the reference UDP discovery protocol.
+- Use bounded, user-initiated eQ-3 UDP discovery only to locate CCU3 controllers.
+  Treat replies as connection suggestions; validate REST/MQTT access before saving.
+  Do not bring back XML-API polling, LAST_CHANGE variables or inferred Boolean
+  toggles. Discovery must not send credentials or automatically replace endpoints.
 - Preserve driver and capability IDs, including handle state strings `"0"`,
   `"1"`, `"2"`. This new app ID does not automatically migrate existing devices.
 - Preserve every received live contact edge in arrival order, including false and

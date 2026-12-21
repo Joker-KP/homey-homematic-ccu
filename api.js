@@ -8,6 +8,12 @@ async function localized(homey, operation) {
 }
 
 module.exports = {
+  async discoverCcus({ homey, body }) {
+    if (body?.connectionId !== undefined && typeof body.connectionId !== 'string') {
+      throw new Error(homey.__('errors.config'));
+    }
+    return localized(homey, () => homey.app.discoverCcus(body?.connectionId));
+  },
   async getConnections({ homey }) {
     return homey.app.listConnections();
   },

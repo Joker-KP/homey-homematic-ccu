@@ -1,4 +1,4 @@
-HomeMatic — com.homematic.ccu
+HomeMatic CCU — com.homematic.ccu
 Copyright (C) 2026 Joker and contributors
 Licensed under GNU GPL version 3. See LICENSE.
 
@@ -13,6 +13,7 @@ Reused reference material:
 - drivers/*/driver.compose.json metadata and capability declarations (adapted)
 - .homeycompose/capabilities/homematic_rhs_state.json
 - .homeycompose/flow/ and HmIP-SRH driver Flow definitions (adapted)
+- eQ-3 discovery packet/response layout from lib/HmDiscovery.js (adapted)
 
 The app store PNGs are AI-generated photographic artwork showing a window handle
 sensor in a sunlit home, exported at Homey's required dimensions (2026-12-21).
@@ -62,3 +63,11 @@ Adapted the reference STATE mapping and 2.4–3.0 V two-cell battery estimate fo
 CCU-Jack, preserving every received live edge without inferred toggles or polling.
 Hardened MQTT duplicate identification and verified rapid equal-timestamp contact
 bursts through pending capability writes, triggers and initialization snapshots.
+
+Subsequent CCU3 discovery implementation (2026-12-21):
+Added a new bounded, shared UDP scanner for user-initiated controller discovery,
+URL suggestions and serial-matched rediscovery in pairing/settings. Sensor data
+continues through CCU-Jack MQTT/VEAP. The eQ-3 probe uses explicit numeric bytes;
+the protocol layout was also checked against hobbyquaker/hm-discover by Sebastian
+Raff (MIT): https://github.com/hobbyquaker/hm-discover . Its implementation and
+dependencies are not bundled. Added synthetic localhost UDP and UI fixtures.

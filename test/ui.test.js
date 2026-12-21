@@ -11,11 +11,155 @@ const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
 const { until } = require('./helpers');
 const locale = require('../locales/en.json');
+const discoveredCcu = {
+  type: 'eQ3-HmIP-CCU3-App', serial: 'TESTCCU001', address: '192.0.2.10', ccuSerial: 'TESTCCU001',
+  restUrl: 'https://192.0.2.10:2122', mqttUrl: 'mqtts://192.0.2.10:8883', name: 'CCU3 (TESTCCU001)',
+};
 
 function translate(key, params = {}) {
   const message = key.split('.').reduce((value, part) => value?.[part], locale) || key;
   return message.replace(/__(\w+)__/g, (match, name) => params[name] ?? match);
 }
+
+async function settingsPage(t, { connections = [], devices = [], tab, language = 'en', failPath } = {}) {
+  const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), {
+    runScripts: 'outside-only', url: 'https://settings.test/',
+  });
+  t.after(() => dom.window.close());
+  if (tab) dom.window.localStorage.setItem('homematic.settings.tab', tab);
+  const events = new Map();
+  const requests = [];
+  const messages = require(`../locales/${language}.json`);
+  const homey = {
+    __(key, params = {}) {
+      const message = key.split('.').reduce((value, part) => value?.[part], messages) || key;
+      return message.replace(/__(\w+)__/g, (match, name) => params[name] ?? match);
+    },
+    ready() {}, confirm() {}, on: (name, callback) => events.set(name, callback),
+    api(method, path, body, callback) {
+      requests.push({ method, path, body });
+      if (path === failPath) callback(new Error('Fixture load failure'));
+      else callback(null, path === '/connections' ? connections : devices);
+    },
+  };
+  vm.runInContext(fs.readFileSync('settings/settings.js', 'utf8'), dom.getInternalVMContext());
+  dom.window.onHomeyReady(homey);
+  await until(() => requests.length === 2);
+  // Both initial API calls have resolved before returning the view.
+  await Promise.resolve();
+  return { dom, document: dom.window.document, events, requests };
+}
+
+test('settings put CCU connections first, group the form and preserve drafts and live updates across tabs', async t => {
+  const device = { id: 'window', name: 'Window', model: 'HmIP-SRH', serial: 'TESTSRH001', available: true,
+    capabilities: { homematic_rhs_state: '0', measure_battery: 84 },
+    datapoints: points.map(point => ({ ...point, pv: values[point.topic], current: true })) };
+  const { dom, document, events, requests } = await settingsPage(t, { devices: [device] });
+  const [connectionsTab, devicesTab] = document.querySelectorAll('[role="tab"]');
+  assert.equal(connectionsTab.textContent, 'CCU connections');
+  assert.equal(devicesTab.textContent, 'Live sensors');
+  assert.equal(connectionsTab.getAttribute('aria-selected'), 'true');
+  assert.equal(document.getElementById('connections-panel').hidden, false);
+  assert.equal(document.getElementById('devices-panel').hidden, true);
+  assert.equal(document.querySelectorAll('#connection-form fieldset legend').length, 3);
+  assert.equal(document.querySelector('.connection-help').open, false);
+  assert.equal(document.querySelector('.datapoint-details').open, false);
+  const draft = { name: 'Unsaved name', restUrl: 'https://draft.local:2122', mqttUrl: 'mqtts://draft.local:8883',
+    username: 'fixture-user', password: 'fixture-secret', ca: 'unsaved fixture CA' };
+  for (const [field, value] of Object.entries(draft)) document.getElementById(field).value = value;
+  devicesTab.click();
+  assert.equal(document.getElementById('connections-panel').hidden, true);
+  assert.equal(document.getElementById('devices-panel').hidden, false);
+  const details = document.querySelector('.datapoint-details');
+  details.open = true;
+  const summary = details.querySelector('summary');
+  summary.tabIndex = 0;
+  summary.focus();
+  const updated = { ...structuredClone(device), revision: 1, capabilities: { homematic_rhs_state: '2', measure_battery: 84 } };
+  updated.datapoints.find(point => point.id === 'STATE').pv = { v: 2, ts: 2000, s: 0 };
+  events.get('srh_device')(updated);
+  assert.equal(document.activeElement, summary);
+  assert.equal(document.querySelector('.datapoint-details'), details);
+  assert.equal(details.open, true);
+  assert.equal(document.querySelector('[data-capability="homematic_rhs_state"] dd').textContent, 'Open');
+  connectionsTab.click();
+  events.get('srh_device')({ ...updated, revision: 2, capabilities: { homematic_rhs_state: '1', measure_battery: 84 } });
+  devicesTab.click();
+  assert.equal(document.querySelector('[data-capability="homematic_rhs_state"] dd').textContent, 'Tilted');
+  assert.equal(details.open, true);
+  for (const [field, value] of Object.entries(draft)) assert.equal(document.getElementById(field).value, value);
+  assert.equal(requests.length, 2);
+  assert.equal(dom.window.localStorage.length, 1);
+  assert.equal(dom.window.localStorage.getItem('homematic.settings.tab'), 'devices');
+});
+
+test('tabs restore the last view, support keyboard navigation and link empty sensors to connections', async t => {
+  const { dom, document } = await settingsPage(t, { tab: 'devices', language: 'pl' });
+  const [connectionsTab, devicesTab] = document.querySelectorAll('[role="tab"]');
+  assert.equal(connectionsTab.textContent, 'Połączenia CCU');
+  assert.equal(devicesTab.textContent, 'Czujniki na żywo');
+  assert.equal(document.getElementById('devices-panel').hidden, false);
+  assert.equal(devicesTab.tabIndex, 0);
+  assert.equal(connectionsTab.tabIndex, -1);
+  for (const [source, key, expected] of [
+    [devicesTab, 'ArrowRight', connectionsTab], [connectionsTab, 'ArrowLeft', devicesTab],
+    [devicesTab, 'Home', connectionsTab], [connectionsTab, 'End', devicesTab],
+  ]) {
+    source.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, cancelable: true }));
+    assert.equal(document.activeElement, expected);
+    assert.equal(expected.getAttribute('aria-selected'), 'true');
+  }
+  assert.equal(document.getElementById('empty').hidden, false);
+  document.getElementById('go-connections').click();
+  assert.equal(document.getElementById('connections-panel').hidden, false);
+  assert.equal(document.activeElement, connectionsTab);
+  assert.equal(dom.window.localStorage.getItem('homematic.settings.tab'), 'connections');
+  const invalidPreference = await settingsPage(t, { tab: 'invalid' });
+  assert.equal(invalidPreference.document.getElementById('connections-panel').hidden, false);
+});
+
+test('sensor summaries use validated capabilities, preserve zero/false and keep all raw and stale datapoints in details', async t => {
+  const devices = [
+    { id: 'handle', model: 'HmIP-SRH', name: '<img src=x>', serial: 'TESTSRH001', available: true,
+      capabilities: { homematic_rhs_state: '0', measure_battery: 84 }, datapoints: [] },
+    { id: 'light', model: 'HmIP-SLO', name: 'Light', serial: slo.serial, available: true,
+      capabilities: { 'measure_luminance.current': null, 'measure_luminance.average': 0,
+        'measure_luminance.lowest': 0, 'measure_luminance.highest': 400.5, measure_battery: 80 },
+      datapoints: slo.points.map(point => ({ ...point, pv: slo.values[point.topic], current: true })) },
+    { id: 'climate', model: 'HmIP-STHO-A', name: 'Outdoor', serial: stho.serial, available: true,
+      capabilities: { measure_temperature: -5.3, measure_humidity: 0, measure_battery: null }, datapoints: [] },
+    { id: 'contact', model: 'HmIP-SWDM-2', name: 'Contact', serial: swdm.serial, available: true,
+      capabilities: { alarm_contact: false, measure_battery: 0 }, datapoints: [] },
+  ];
+  const { document, events } = await settingsPage(t, { devices, language: 'pl' });
+  const reading = (id, capability) => document.querySelector(`[data-id="${id}"] [data-capability="${capability}"] dd`);
+  assert.equal(reading('handle', 'homematic_rhs_state').textContent, 'Zamknięte');
+  assert.equal(document.querySelector('[data-id="handle"] img'), null);
+  assert.equal(reading('contact', 'alarm_contact').textContent, 'Zamknięte');
+  assert.equal(reading('contact', 'measure_battery').textContent, '0 %');
+  assert.equal(reading('climate', 'measure_temperature').textContent, `${(-5.3).toLocaleString()} °C`);
+  assert.equal(reading('climate', 'measure_humidity').textContent, '0 %');
+  assert.equal(reading('climate', 'measure_battery').textContent, '—');
+  assert.equal(reading('light', 'measure_luminance.current').textContent, '—');
+  assert.equal(reading('light', 'measure_luminance.average').textContent, '0 lx');
+  assert.equal(document.querySelector('[data-id="light"] tbody').rows.length, slo.points.length);
+  assert.equal(document.querySelector('[data-id="light"] details').open, false);
+  events.get('srh_device')({ ...devices[1], revision: 1, available: false, reason: 'device.bridge_offline',
+    capabilities: {}, datapoints: devices[1].datapoints.map(point => ({ ...point, current: false })) });
+  assert.equal(reading('light', 'measure_luminance.average').textContent, '—');
+  assert.match(document.querySelector('[data-id="light"] .device-health').textContent, /niedostępny/);
+  assert.equal(document.querySelectorAll('[data-id="light"] tr.stale').length, slo.points.length);
+  events.get('srh_device')({ ...devices[3], revision: 1, capabilities: { alarm_contact: true, measure_battery: 0 } });
+  assert.equal(reading('contact', 'alarm_contact').textContent, 'Otwarte');
+});
+
+test('initial load failures remain visible when the live sensors tab is restored', async t => {
+  const { document } = await settingsPage(t, { tab: 'devices', failPath: '/connections' });
+  await until(() => document.getElementById('page-status').textContent !== '');
+  assert.equal(document.getElementById('connections-panel').hidden, true);
+  assert.equal(document.getElementById('page-status').textContent, 'Fixture load failure');
+  assert.equal(document.getElementById('page-status').closest('[hidden]'), null);
+});
 
 test('settings render every datapoint safely, update from push events and keep saved passwords blank', async t => {
   const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
@@ -93,6 +237,7 @@ for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2']) {
       async emit(name, data) {
         calls.push({ name, data });
         if (name === 'connections') return [];
+        if (name === 'discover_ccus') return [discoveredCcu];
         if (name === 'save_connection') return { id: 'fixture-ccu', found: 1 };
       },
       async showView(view) { calls.push({ name: 'view', data: view }); },
@@ -100,6 +245,17 @@ for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2']) {
     vm.runInContext(fs.readFileSync(`drivers/${model}/pair/connect.js`, 'utf8'), dom.getInternalVMContext());
     const { document } = dom.window;
     await until(() => document.querySelectorAll('option').length === 1);
+    document.getElementById('password').value = 'fixture-password';
+    document.getElementById('find-ccus').click();
+    await until(() => !document.getElementById('ccu-results').hidden);
+    assert.equal(document.getElementById('restUrl').value, '');
+    assert.equal(calls.some(call => call.name === 'save_connection'), false);
+    assert.equal(calls.find(call => call.name === 'discover_ccus').data, undefined);
+    document.getElementById('use-ccu').click();
+    assert.equal(document.getElementById('restUrl').value, discoveredCcu.restUrl);
+    assert.equal(document.getElementById('mqttUrl').value, discoveredCcu.mqttUrl);
+    assert.equal(document.getElementById('ccuSerial').value, discoveredCcu.ccuSerial);
+    assert.equal(document.getElementById('password').value, 'fixture-password');
     document.getElementById('restUrl').value = 'http://fixture:2121';
     document.getElementById('mqttUrl').value = 'mqtt://fixture:1883';
     document.getElementById('username').value = 'fixture-user';
@@ -108,9 +264,132 @@ for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2']) {
     await until(() => calls.some(call => call.name === 'view'));
     assert.equal(calls.find(call => call.name === 'view').data, 'list_devices');
     assert.equal(calls.find(call => call.name === 'select_connection').data, 'fixture-ccu');
+    assert.equal(calls.find(call => call.name === 'save_connection').data.ccuSerial, discoveredCcu.ccuSerial);
     assert.equal(document.getElementById('password').value, '');
   });
 }
+
+test('settings rediscovery fills a draft, preserves credentials and connection identity, and saves only on submission', async t => {
+  const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const { document } = dom.window;
+  const requests = [];
+  const config = { id: 'fixture-ccu', name: 'My CCU', ccuSerial: discoveredCcu.ccuSerial,
+    restUrl: 'https://old.local:9443/jack', mqttUrl: 'mqtts://external.local:9883',
+    username: 'fixture-user', ca: 'fixture-ca', hasPassword: true };
+  const suggestion = { ...discoveredCcu, restUrl: 'https://192.0.2.10:9443/jack', mqttUrl: config.mqttUrl };
+  let release;
+  const homey = {
+    __: translate, ready() {}, on() {}, confirm() {},
+    api(method, path, body, callback) {
+      requests.push({ method, path, body });
+      if (path === '/discovery') { release = value => callback(null, value); }
+      else if (method === 'POST') { Object.assign(config, body); callback(null, { id: config.id, found: 4 }); }
+      else callback(null, path === '/connections' ? [config] : []);
+    },
+  };
+  vm.runInContext(fs.readFileSync('settings/settings.js', 'utf8'), dom.getInternalVMContext());
+  dom.window.onHomeyReady(homey);
+  await until(() => document.getElementById('connection').options.length === 2);
+  const select = document.getElementById('connection');
+  select.value = config.id;
+  select.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(document.getElementById('find-ccus').textContent, translate('setup.rediscover_ccu'));
+  document.getElementById('password').value = 'new-fixture-secret';
+  document.getElementById('name').value = 'My edited name';
+  document.getElementById('find-ccus').click();
+  assert.equal(document.getElementById('save').disabled, true);
+  assert.equal(select.disabled, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(requests.at(-1).body)), { connectionId: config.id });
+  release([suggestion]);
+  await until(() => !document.getElementById('ccu-results').hidden);
+  assert.equal(document.getElementById('restUrl').value, config.restUrl);
+  document.getElementById('use-ccu').click();
+  assert.equal(document.getElementById('restUrl').value, suggestion.restUrl);
+  assert.equal(document.getElementById('mqttUrl').value, config.mqttUrl);
+  assert.equal(document.getElementById('username').value, 'fixture-user');
+  assert.equal(document.getElementById('ca').value, 'fixture-ca');
+  assert.equal(document.getElementById('password').value, 'new-fixture-secret');
+  assert.equal(document.getElementById('name').value, 'My edited name');
+  assert.equal(requests.some(request => request.method === 'POST' && request.path === '/connections'), false);
+  document.getElementById('connection-form').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+  await until(() => !document.getElementById('save').disabled);
+  const saved = requests.find(request => request.method === 'POST' && request.path === '/connections');
+  assert.equal(saved.body.id, 'fixture-ccu');
+  assert.equal(saved.body.ccuSerial, discoveredCcu.ccuSerial);
+  assert.equal(saved.body.restUrl, suggestion.restUrl);
+  assert.equal(saved.body.password, 'new-fixture-secret');
+  assert.equal(document.getElementById('connection').value, 'fixture-ccu');
+});
+
+test('pairing discovery handles empty results, errors and retry while preserving manual fields', async t => {
+  const dom = new JSDOM(fs.readFileSync('drivers/HmIP-SRH/pair/connect.html', 'utf8'), { runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  let attempt = 0;
+  dom.window.Homey = {
+    __: translate, setTitle() {}, async showView() {},
+    async emit(name) {
+      if (name === 'connections') return [];
+      if (++attempt === 1) return [];
+      if (attempt === 2) throw new Error('Fixture discovery failure');
+      return [discoveredCcu];
+    },
+  };
+  vm.runInContext(fs.readFileSync('drivers/HmIP-SRH/pair/connect.js', 'utf8'), dom.getInternalVMContext());
+  const { document } = dom.window;
+  await until(() => document.getElementById('connection').options.length === 1);
+  document.getElementById('restUrl').value = 'https://manual.local:2122';
+  const find = document.getElementById('find-ccus');
+  for (const message of [translate('setup.ccus_empty'), 'Fixture discovery failure']) {
+    find.click();
+    await until(() => !find.disabled);
+    assert.equal(document.getElementById('status').textContent, message);
+    assert.equal(document.getElementById('ccu-results').hidden, true);
+    assert.equal(document.getElementById('restUrl').value, 'https://manual.local:2122');
+    assert.equal(document.getElementById('continue').disabled, false);
+  }
+  find.click();
+  await until(() => !find.disabled);
+  assert.equal(document.getElementById('ccu-results').hidden, false);
+});
+
+test('settings discards discovery results after changing connections and supports legacy connections without a CCU serial', async t => {
+  const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const { document } = dom.window;
+  let release;
+  const homey = {
+    __: translate, ready() {}, on() {}, confirm() {},
+    api(method, path, body, callback) {
+      if (path === '/discovery') release = value => callback(null, value);
+      else callback(null, path === '/connections' ? [{ id: 'legacy', name: 'Legacy CCU',
+        restUrl: 'https://old.local:2122', mqttUrl: 'mqtts://old.local:8883' }] : []);
+    },
+  };
+  vm.runInContext(fs.readFileSync('settings/settings.js', 'utf8'), dom.getInternalVMContext());
+  dom.window.onHomeyReady(homey);
+  const select = document.getElementById('connection');
+  await until(() => select.options.length === 2);
+  select.value = 'legacy';
+  select.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(document.getElementById('ccuSerial').value, '');
+  document.getElementById('find-ccus').click();
+  // Simulate changing the view while the asynchronous request is still in flight.
+  select.value = '';
+  select.dispatchEvent(new dom.window.Event('change'));
+  release([discoveredCcu]);
+  await until(() => !select.disabled);
+  assert.equal(document.getElementById('ccu-results').hidden, true);
+  assert.equal(document.getElementById('restUrl').value, '');
+  select.value = 'legacy';
+  select.dispatchEvent(new dom.window.Event('change'));
+  document.getElementById('find-ccus').click();
+  release([discoveredCcu]);
+  await until(() => !select.disabled);
+  document.getElementById('use-ccu').click();
+  assert.equal(select.value, 'legacy');
+  assert.equal(document.getElementById('ccuSerial').value, discoveredCcu.ccuSerial);
+});
 
 test('settings display all four models and contact transitions and update or remove each sensor independently', async t => {
   const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });

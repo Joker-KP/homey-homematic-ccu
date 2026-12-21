@@ -1,9 +1,9 @@
-# HomeMatic
+# HomeMatic CCU
 
-A local Homey SDK 3 app for HomeMatic IP sensors connected to a CCU3 running
-[CCU-Jack](https://github.com/mdzio/ccu-jack).
+HomeMatic devices through [CCU-Jack](https://github.com/mdzio/ccu-jack).
+A local Homey SDK 3 app for devices connected to a CCU3.
 
-- App ID: `com.homematic.ccu`; name: **HomeMatic**
+- App ID: `com.homematic.ccu`; name: **HomeMatic CCU**
 - Homey **12.2.0+**, local platform
 - CCU-Jack **2.4+**, with its REST API and MQTT server accessible from Homey
 - License: **GPL-3.0-only**; see [LICENSE](LICENSE) and [NOTICE](NOTICE)
@@ -27,8 +27,10 @@ system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack
 ## Connect and pair a sensor
 
 1. Install CCU-Jack on the CCU3 and pair the sensor with the CCU as usual.
-2. In Homey, choose **Add Device → HomeMatic → HmIP-SRH**, **HmIP-SLO**, **HmIP-STHO-A** or **HmIP-SWDM-2**.
-3. Select a saved connection or add one using the CCU-Jack REST and MQTT URLs.
+2. In Homey, choose **Add Device → HomeMatic CCU → HmIP-SRH**, **HmIP-SLO**, **HmIP-STHO-A** or **HmIP-SWDM-2**.
+3. Select a saved connection or choose **Find CCUs**, select your CCU3 and choose
+   **Use selected CCU** to fill suggested CCU-Jack REST and MQTT URLs. You can also
+   enter the URLs manually.
    Typical TLS endpoints are `https://ccu3.local:2122` and
    `mqtts://ccu3.local:8883`. Replace the host with your CCU3's reachable address.
 4. If authentication is enabled, enter a **CCU-Jack** username and password with
@@ -40,7 +42,7 @@ system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack
    certificate. Certificate verification remains enabled. Do not paste a private key.
 6. Choose **Discover sensors**, select the discovered devices for that model and add them.
 
-You can also configure connections first in **HomeMatic app settings**. Saving
+You can also configure connections first in **HomeMatic CCU app settings → CCU connections**. Saving
 checks REST and MQTT access before storing the connection. HTTP on port 2121 and
 MQTT on port 1883 are supported when you explicitly choose `http://` and `mqtt://`.
 Connection credentials stay in Homey's app settings and are not copied into device
@@ -51,6 +53,25 @@ its field is left blank. A separate checkbox clears it. Editing a connection
 reconnects its devices without changing their identities. Remove its paired
 sensors before deleting a connection. Different CCUs use separate saved identities
 and shared connections; changing an endpoint should point to the same CCU.
+
+**Find CCUs** searches for five seconds using eQ-3 UDP discovery on the local
+IPv4 network (destination port 43439). It lists CCU3 type, serial and address;
+finding a controller does not verify that CCU-Jack is installed or accessible.
+The suggested HTTPS/MQTTS ports remain editable. Authentication and CA trust are
+still configured separately, and the selected hostname or IP must be covered by
+the server certificate. The search sends no credentials and never saves or changes
+a live connection. Broadcasts generally do not cross routers/VLANs; manual entry
+remains available when discovery is blocked by the network or CCU firewall.
+
+In app settings, select a saved connection and choose **Rediscover CCU**. The
+search matches its saved CCU serial. Choose **Use selected CCU**, check the URLs,
+then **Test and save** to apply the address change using the existing connection
+ID and paired devices. Schemes, custom ports and REST paths are preserved; an MQTT
+broker on another host keeps its address. Credentials and the CA certificate stay
+in the form. Older connections without a saved CCU serial show **Find CCUs**;
+select the correct controller once and save to associate its serial. Discovery
+serials are network claims, not authenticated identity, and conflicting addresses
+for the same serial are rejected. There is no automatic background address repair.
 
 ## Values and availability
 
@@ -152,11 +173,21 @@ actual sensor/firmware, including any configured transmission delay or debounce.
 The app cannot reconstruct pulses that the sensor or CCU does not report, or
 recover a history of transitions during an outage from the retained final value.
 
-Open **HomeMatic app settings → Sensors** to see **all discovered
+App settings have two tabs, **CCU connections** first and **Live sensors** second.
+The connection form groups controller details, service URLs and sign-in/certificate
+settings; longer instructions are under **Connection help**. Switching tabs keeps
+unsaved form entries and live updates. The last selected tab is remembered locally;
+connection details and credentials are not stored in browser storage.
+
+Open **HomeMatic CCU app settings → Live sensors** for compact cards showing each
+sensor's name, model, availability and validated main readings, plus its estimated
+battery level. Invalid or unavailable readings show an unknown value rather than
+falling back to raw datapoints. Expand **All datapoints** on a card to see **all discovered
 status datapoints**, including configuration/update flags, raw voltage status,
 reachability and error codes. Each row shows channel/name, value, unit, process
 status and the CCU-Jack timestamp. The page receives push updates and marks old
-values while disconnected; it does not poll the CCU or Homey.
+values while disconnected; it does not poll the CCU or Homey. Expanded tables stay
+open during updates. With no paired sensors, a shortcut opens the connections tab.
 
 `RSSI_PEER` remains visible in app settings for reference, but has no device
 capability. Existing paired devices remove the former CCU signal capability
@@ -186,7 +217,7 @@ its translated name. Homey's standard capability cards cover battery, voltage,
 signal and tamper alarms.
 
 The all/any cards are **And… conditions**. To run a Flow when the last window
-closes, use **When… HomeMatic → Handle state changed** (the app-wide trigger),
+closes, use **When… HomeMatic CCU → Handle state changed** (the app-wide trigger),
 **And… All windows are Closed**, then your action. A trigger for one selected
 sensor only starts the Flow when that sensor changes. All windows must also be
 available: a sensor reporting an error or unreachable status prevents the all-closed
@@ -262,7 +293,7 @@ NODE_OPTIONS=--disable-warning=DEP0040 npm run build
 .homeycompose/         App metadata, custom capabilities and global Flow cards
 app.json              Generated Homey manifest
 app.js / api.js       Shared connection ownership and authenticated app API
-assets/               Reused app icon and store images
+assets/               Reused app icon and current store artwork
 lib/ccu-jack/         Configuration, bounded VEAP requests and MQTT lifecycle
 lib/datapoint-state.js Shared process-value validation and health
 drivers/<model>/state.js Model-specific validated capability conversion

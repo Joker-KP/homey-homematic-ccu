@@ -8,6 +8,16 @@
     <select class="homey-form-select" id="connection"></select>
   </div>
   <fieldset id="new-connection" class="homey-form-fieldset">
+    <div class="homey-form-group">
+      <button id="find-ccus" class="homey-button-secondary" type="button" data-i18n="setup.find_ccus"></button>
+      <p class="homey-form-hint" data-i18n="setup.discovery_hint"></p>
+      <div id="ccu-results" hidden>
+        <label class="homey-form-label" for="discovered-ccu" data-i18n="setup.discovered_ccus"></label>
+        <select class="homey-form-select" id="discovered-ccu"></select>
+        <button id="use-ccu" class="homey-button-secondary" type="button" data-i18n="setup.use_ccu"></button>
+      </div>
+    </div>
+    <div class="homey-form-group"><label class="homey-form-label" for="ccuSerial" data-i18n="setup.ccu_serial"></label><input class="homey-form-input" id="ccuSerial" readonly></div>
     <div class="homey-form-group"><label class="homey-form-label" for="name" data-i18n="setup.name"></label><input class="homey-form-input" id="name" maxlength="100"></div>
     <div class="homey-form-group"><label class="homey-form-label" for="restUrl" data-i18n="setup.rest_url"></label><input class="homey-form-input" id="restUrl" type="url" placeholder="https://ccu3.local:2122"></div>
     <div class="homey-form-group"><label class="homey-form-label" for="mqttUrl" data-i18n="setup.mqtt_url"></label><input class="homey-form-input" id="mqttUrl" type="url" placeholder="mqtts://ccu3.local:8883"></div>

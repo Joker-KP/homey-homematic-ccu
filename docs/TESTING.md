@@ -15,6 +15,12 @@ The fixture suite uses synthetic CCU-Jack metadata/process values, a localhost
 HTTP server, an MQTT test broker, a Homey SDK double and a browser DOM. Test serials,
 usernames and passwords are synthetic. It does not access a physical CCU or Homey.
 The tests need permission to bind/connect to localhost.
+UDP discovery fixtures also bind only to localhost; they never broadcast on the
+real network. They check the exact probe bytes, CCU3 reply validation, duplicate
+and conflicting serials, concurrent scans, result limits, timeouts, socket failures,
+shutdown and cleanup. Application/UI tests check credential-free suggestions,
+serial matching, legacy manual connections, editable URL drafts, custom endpoint
+preservation, stale responses, retry and explicit validated saving.
 
 Model state suites live in `test/drivers/<model>/state.test.js`, mirroring the
 production driver folders. Homey lifecycle, transport and UI integration suites
@@ -43,6 +49,12 @@ replays and check packet-ID reuse and reconnect resets. All four models share on
 client in integration tests.
 DOM tests cover pairing for all four models and independent realtime
 updates/removal in a mixed-model settings view.
+They also check connections-first tab order, keyboard navigation, restoring the
+last tab, the empty-state shortcut, preserving unsaved credentials across tabs,
+push updates in hidden panels, and retaining expanded datapoints and focus during
+updates. Summary tests cover all four models, validated rather than raw readings,
+zero/false/negative values, unknown values and stale diagnostics in English/Polish.
+Model integration fixtures check that diagnostics carry validated capabilities.
 
 The two-sensor Flow regression checks app-wide trigger evaluation as each open
 sensor closes: any-closed passes after the first, and all-closed after the last.
@@ -59,6 +71,15 @@ Use an explicitly selected target Homey and CCU3. No hardware verification has
 been performed in this workspace.
 
 1. Install the app with Homey CLI and save working CCU-Jack REST/MQTT endpoints.
+   Before saving, use Find CCUs in pairing and settings on the same subnet. Check
+   the CCU type, serial and address, multiple-controller selection and the manual
+   fallback when broadcast or UDP 43439 is blocked. Verify CCU-Jack access and
+   certificate hostname coverage separately. Change the selected CCU's IP safely,
+   then Rediscover CCU, review the proposed URLs and test/save. Confirm the saved
+   connection ID and paired devices survive, custom ports/paths and external MQTT
+   brokers are preserved, and other CCUs are excluded by serial. Check that closing
+   the app during a scan releases its socket. No real-network discovery or address
+   recovery has been hardware-verified in this workspace.
 2. Check authentication and certificate trust, then discover and pair at least
    two HmIP-SRH sensors, one HmIP-SLO, one HmIP-STHO-A and one HmIP-SWDM-2.
    Confirm each driver excludes other model types, incomplete metadata and existing pairings.
@@ -89,7 +110,9 @@ been performed in this workspace.
 8. Change connection settings, restart Homey, rename/delete devices and check that
    clients/listeners are released. Delete a connection after removing its devices.
 9. Check the app settings value view on Homey mobile/web for live updates and safe
-   rendering of device names/values. Compare English and Polish labels.
+   rendering of device names/values. Compare English and Polish labels, both tabs,
+   form groups, keyboard navigation and expanded datapoints. Verify that changing
+   tabs during editing or live updates preserves the form and expanded sensors.
 
 MQTT retained values hold only the current state. Events while disconnected are
 not recovered. Some HomeMatic IP transmitters need CCU value usage configuration
