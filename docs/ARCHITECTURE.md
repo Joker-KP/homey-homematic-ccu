@@ -26,6 +26,18 @@ connect, each device starts a new initialization epoch, subscribes to its topics
 and reads a VEAP `~exgdata` snapshot. That read is a one-off resynchronization,
 not a polling loop. Requests have a full-operation timeout and response size limit.
 
+Snapshots explicitly exclude `INSTALL_TEST`, even when its operations include read
+permission. In CCU-Jack 2.14 an uncached read falls back to ReGa `.Value()`; on an
+uninitialized INSTALL_TEST that can cause a radio query to a sleeping battery device
+and set `UNREACH` ([upstream investigation](https://github.com/OpenCCU/OpenCCU/issues/3290#issuecomment-3877956232)).
+ACTION points and points whose metadata explicitly lacks the read bit are also
+excluded. Older paired metadata without operations still initializes other state
+values. Response counts and topic mapping use the filtered read list; an empty list
+causes no HTTP request. Filtering happens only at snapshot time, so pairing stores,
+MQTT subscriptions and complete diagnostics retain every discovered datapoint.
+Excluded values become current only through MQTT reports. Real `UNREACH` remains
+part of initialization and availability handling.
+
 Disconnected clients retry with exponential delay from 1 to 30 seconds; the delay
 resets after a stable connection. Subscription/resynchronization errors also
 reconnect. Removing the last device stops its client and pending retry. App
@@ -103,6 +115,15 @@ datapoint, including `RSSI_PEER` for reference. Device initialization removes th
 Pairing uses `lib/ccu-jack/pair.js` with an explicit model filter and required
 measurement IDs, so drivers cannot pair each other's devices. All five have
 the same connection editor view. Connection checks count all supported models.
+
+Pairing receives saved connection details through the password-redacted connection
+list: URLs, username, CA certificate, CCU serial and a hasPassword flag. The first
+selected saved connection and subsequent selections populate the visible form
+read-only, with a saved-password placeholder and a hint pointing to app settings
+for editing. Continue selects its existing ID; no save or discovery scan is needed,
+and the server uses its stored credentials. New connections have editable fields
+and Find CCUs; switching selections clears previous fields, passwords and discovery
+results. Controls stay disabled while the initial connection list loads.
 
 `drivers/HmIP-STHO-A/state.js` validates HmIP-STHO-A temperature (−20 to +55 °C), humidity
 (0–99%) and optional voltage (0–5 V), with strict metadata types and per-channel

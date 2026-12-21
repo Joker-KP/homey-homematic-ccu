@@ -76,7 +76,10 @@
     "searching_ccus": "Wyszukiwanie central CCU…",
     "ccus_found": "Znaleziono __count__ central CCU. Wybierz swoją centralę, a następnie Użyj wybranej CCU.",
     "ccus_empty": "Nie znaleziono pasującej CCU. Sprawdź sieć i zaporę, spróbuj ponownie lub wpisz adresy URL ręcznie.",
-    "ccu_selected": "Dane połączenia zostały uzupełnione. Sprawdź adresy URL, dane logowania i certyfikat CA, a następnie sprawdź i zapisz połączenie. Dostęp do CCU-Jack nie został jeszcze sprawdzony; nazwa hosta lub adres IP muszą być objęte certyfikatem serwera."
+    "ccu_selected": "Dane połączenia zostały uzupełnione. Sprawdź adresy URL, dane logowania i certyfikat CA, a następnie sprawdź i zapisz połączenie. Dostęp do CCU-Jack nie został jeszcze sprawdzony; nazwa hosta lub adres IP muszą być objęte certyfikatem serwera.",
+    "saved_connection_hint": "Zapisane ustawienia są używane automatycznie. Połączenie możesz edytować w ustawieniach aplikacji.",
+    "saved_password": "Używane jest zapisane hasło",
+    "no_saved_password": "Hasło nie jest ustawione"
   },
   "settings": {
     "subtitle": "Połączenia CCU i wartości urządzeń na żywo",

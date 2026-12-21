@@ -7,14 +7,17 @@
     <label class="homey-form-label" for="connection" data-i18n="setup.connection"></label>
     <select class="homey-form-select" id="connection"></select>
   </div>
+  <p id="saved-connection-hint" class="homey-form-hint" hidden></p>
   <fieldset id="new-connection" class="homey-form-fieldset">
-    <div class="homey-form-group">
-      <button id="find-ccus" class="homey-button-secondary" type="button" data-i18n="setup.find_ccus"></button>
-      <p class="homey-form-hint" data-i18n="setup.discovery_hint"></p>
-      <div id="ccu-results" hidden>
-        <label class="homey-form-label" for="discovered-ccu" data-i18n="setup.discovered_ccus"></label>
-        <select class="homey-form-select" id="discovered-ccu"></select>
-        <button id="use-ccu" class="homey-button-secondary" type="button" data-i18n="setup.use_ccu"></button>
+    <div id="connection-discovery">
+      <div class="homey-form-group">
+        <button id="find-ccus" class="homey-button-secondary" type="button" data-i18n="setup.find_ccus"></button>
+        <p class="homey-form-hint" data-i18n="setup.discovery_hint"></p>
+        <div id="ccu-results" hidden>
+          <label class="homey-form-label" for="discovered-ccu" data-i18n="setup.discovered_ccus"></label>
+          <select class="homey-form-select" id="discovered-ccu"></select>
+          <button id="use-ccu" class="homey-button-secondary" type="button" data-i18n="setup.use_ccu"></button>
+        </div>
       </div>
     </div>
     <div class="homey-form-group"><label class="homey-form-label" for="ccuSerial" data-i18n="setup.ccu_serial"></label><input class="homey-form-input" id="ccuSerial" readonly></div>

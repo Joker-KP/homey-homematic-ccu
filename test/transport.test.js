@@ -36,13 +36,59 @@ test('discover supported models, filter each driver, derive topics and read a bo
   assert.deepEqual(await client.datapoints(stho.serial), stho.points);
   assert.deepEqual(await client.datapoints(slo.serial), slo.points);
   assert.deepEqual(await client.datapoints(serial), points);
-  assert.equal((await client.snapshot(points)).length, points.length);
+  assert.deepEqual(await client.snapshot(points), points.filter(point => point.id !== 'INSTALL_TEST')
+    .map(point => ({ topic: point.topic, pv: values[point.topic] })));
   assert.equal(requests.every(request => request.auth === `Basic ${Buffer.from('fixture-user:fixture-password').toString('base64')}`), true);
   assert.throws(() => normalizeConfig({ ...config, restUrl: 'http://user:password@fixture' }), /errors.config/);
   assert.throws(() => normalizeConfig({ ...config, mqttUrl: 'https://fixture' }), /errors.config/);
   assert.throws(() => normalizeConfig({ ...config, ca: 'not a certificate' }), /errors.certificate/);
   assert.equal(publicConfig(config).hasPassword, true);
   assert.equal(Object.hasOwn(publicConfig(config), 'password'), false);
+});
+
+test('snapshots skip INSTALL_TEST, actions and non-readable points while preserving response/topic alignment', async t => {
+  const point = (id, type, operations) => ({
+    id, type, operations, path: `/device/${serial}/0/${id}`, topic: `device/status/${serial}/0/${id}`,
+  });
+  const metadata = [
+    point('LOW_BAT', 'BOOL', 5),
+    point('INSTALL_TEST', 'BOOL', 7),
+    point('PRESS_SHORT', 'ACTION', 7),
+    point('EVENT_ONLY', 'BOOL', 4),
+    point('WRITE_ONLY', 'FLOAT', 2),
+    point('STATE', 'BOOL', 7),
+    point('LEGACY', 'INTEGER', undefined),
+    point('NO_ACCESS', 'BOOL', 0),
+  ];
+  const expected = [metadata[0], metadata[5], metadata[6]];
+  const readings = [false, true, 0].map(v => ({ v, ts: 1000, s: 0 }));
+  const bodies = [];
+  let malformed = false;
+  const { config } = await fixtures(t, { handler: async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    bodies.push(JSON.parse(Buffer.concat(chunks).toString()));
+    const readResults = (malformed ? metadata : readings).map(pv => ({ pv }));
+    res.end(JSON.stringify({ readResults }));
+  } });
+  const client = new VeapClient(config);
+  assert.deepEqual(await client.snapshot(metadata), expected.map((point, index) => ({ topic: point.topic, pv: readings[index] })));
+  assert.deepEqual(bodies[0], { readPaths: expected.map(point => point.path), writePVs: [] });
+  malformed = true;
+  await assert.rejects(client.snapshot(metadata), /errors.response/);
+});
+
+test('empty or wholly excluded snapshots perform no HTTP request, including legacy INSTALL_TEST metadata', async () => {
+  const client = new VeapClient({});
+  client.request = async () => { throw new Error('Unexpected HTTP request'); };
+  assert.deepEqual(await client.snapshot([]), []);
+  assert.deepEqual(await client.snapshot([
+    { id: 'INSTALL_TEST', type: 'BOOL' },
+    { id: 'INSTALL_TEST', type: 'ACTION', operations: 7 },
+    { id: 'PRESS_LONG', type: 'ACTION' },
+    { id: 'PRESS_SHORT', type: 'BOOL', operations: 4 },
+    { id: 'COMMAND', type: 'BOOL', operations: 2 },
+  ]), []);
 });
 
 test('HTTP authentication failures, malformed responses, stalled bodies and size limits reject safely', async t => {

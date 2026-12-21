@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Populate saved CCU details in all five pairing forms and reuse stored passwords
+  automatically. Show saved settings read-only, clear fields when adding a new
+  connection, and keep connection editing in app settings.
+
+- Exclude INSTALL_TEST from automatic initialization/reconnect reads to avoid
+  provoking communication faults on sleeping HmIP devices. Keep MQTT diagnostics,
+  skip action/non-readable datapoints in REST snapshots and preserve real UNREACH handling.
+
 - Implement HmIP-PS-2 pairing, relay feedback, on/off control through Homey's
   standard actions, device temperature, overheating alarm, RSSI and diagnostics.
 - Select feedback and writable virtual STATE channels from CCU-Jack metadata;

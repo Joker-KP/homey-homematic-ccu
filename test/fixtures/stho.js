@@ -10,6 +10,7 @@ const definitions = [
   ['0', 'RSSI_DEVICE', 'INTEGER', 193, 'dBm'],
   ['0', 'RSSI_PEER', 'INTEGER', -69, 'dBm'],
   ['0', 'CONFIG_PENDING', 'BOOL', false, ''],
+  ['0', 'INSTALL_TEST', 'ACTION', false, ''],
   ['0', 'TEMPERATURE_OUT_OF_RANGE', 'BOOL', false, ''],
   // Deliberately separate measurements and avoid assuming the usual channel 1.
   ['3', 'ACTUAL_TEMPERATURE', 'FLOAT', -5.3, '°C'],
@@ -22,12 +23,14 @@ const metadata = definitions.map(([channel, id, type, , unit]) => ({
   '~path': `/device/${serial}/${channel}/${id}`,
   mqttStatusTopic: `device/status/${serial}/${channel}/${id}`,
   title: `Fixture ${id}`, type, id, unit,
+  ...(id === 'INSTALL_TEST' ? { operations: 7 } : {}),
 }));
 
 const points = metadata.map(point => ({
   path: point['~path'], topic: point.mqttStatusTopic, id: point.id,
   channel: point['~path'].split('/')[3], title: point.title,
   type: point.type, unit: point.unit, values: [],
+  ...(point.operations === undefined ? {} : { operations: point.operations }),
 }));
 
 const values = Object.fromEntries(definitions.map(([channel, id, , v]) => [

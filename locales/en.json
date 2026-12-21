@@ -76,7 +76,10 @@
     "searching_ccus": "Searching for CCUs…",
     "ccus_found": "Found __count__ CCUs. Select your controller, then choose Use selected CCU.",
     "ccus_empty": "No matching CCU found. Check the network and firewall, retry, or enter the URLs manually.",
-    "ccu_selected": "Connection details filled in. Check the URLs, credentials and CA certificate, then test and save. CCU-Jack access has not been checked yet; the hostname or IP must be covered by its server certificate."
+    "ccu_selected": "Connection details filled in. Check the URLs, credentials and CA certificate, then test and save. CCU-Jack access has not been checked yet; the hostname or IP must be covered by its server certificate.",
+    "saved_connection_hint": "Saved settings are used automatically. Edit this connection in the app settings.",
+    "saved_password": "Using saved password",
+    "no_saved_password": "No password configured"
   },
   "settings": {
     "subtitle": "CCU connections and live device values",

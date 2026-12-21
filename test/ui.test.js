@@ -295,6 +295,104 @@ for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP
   });
 }
 
+for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2']) {
+  test(`${model} pairing fills saved connection details on load and selection and reuses credentials without saving again`, async t => {
+    const saved = [
+      { id: 'saved-ccu', name: 'Saved CCU', ccuSerial: 'TESTCCU001', restUrl: 'https://saved.local:9443/jack',
+        mqttUrl: 'mqtts://external.local:9883', username: 'fixture-user', ca: 'fixture-ca', hasPassword: true },
+      { id: 'other-ccu', name: 'Other CCU', restUrl: 'http://other.local:2121',
+        mqttUrl: 'mqtt://other.local:1883', hasPassword: false },
+    ];
+    const dom = new JSDOM(fs.readFileSync(`drivers/${model}/pair/connect.html`, 'utf8'), { runScripts: 'outside-only' });
+    t.after(() => dom.window.close());
+    const calls = [];
+    dom.window.Homey = {
+      __: translate, setTitle() {},
+      async emit(name, data) {
+        calls.push({ name, data });
+        if (name === 'connections') return saved;
+        if (name !== 'select_connection') throw new Error('Unexpected connection save or discovery');
+      },
+      async showView(view) { calls.push({ name: 'view', data: view }); },
+    };
+    vm.runInContext(fs.readFileSync(`drivers/${model}/pair/connect.js`, 'utf8'), dom.getInternalVMContext());
+    const { document } = dom.window;
+    const select = document.getElementById('connection');
+    assert.equal(document.getElementById('continue').disabled, true);
+    await until(() => select.options.length === 3 && !select.disabled);
+    const checkSaved = config => {
+      assert.equal(select.value, config.id);
+      assert.equal(document.getElementById('new-connection').hidden, false);
+      assert.equal(document.getElementById('new-connection').disabled, false);
+      for (const key of ['name', 'restUrl', 'mqttUrl', 'username', 'ca', 'ccuSerial']) {
+        assert.equal(document.getElementById(key).value, config[key] || '');
+        assert.equal(document.getElementById(key).readOnly, true);
+      }
+      assert.equal(document.getElementById('password').value, '');
+      assert.equal(document.getElementById('password').readOnly, true);
+      assert.equal(document.getElementById('password').placeholder,
+        translate(config.hasPassword ? 'setup.saved_password' : 'setup.no_saved_password'));
+      assert.equal(document.getElementById('saved-connection-hint').hidden, false);
+      assert.equal(document.getElementById('saved-connection-hint').textContent, translate('setup.saved_connection_hint'));
+      assert.equal(document.getElementById('connection-discovery').hidden, true);
+    };
+    checkSaved(saved[0]);
+    select.value = '';
+    select.dispatchEvent(new dom.window.Event('change'));
+    for (const key of ['name', 'restUrl', 'mqttUrl', 'username', 'password', 'ca']) {
+      assert.equal(document.getElementById(key).value, '');
+      assert.equal(document.getElementById(key).readOnly, false);
+    }
+    assert.equal(document.getElementById('password').placeholder, '');
+    assert.equal(document.getElementById('ccuSerial').readOnly, true);
+    assert.equal(document.getElementById('connection-discovery').hidden, false);
+    assert.equal(document.getElementById('saved-connection-hint').hidden, true);
+    document.getElementById('password').value = 'temporary-fixture-secret';
+    select.value = saved[1].id;
+    select.dispatchEvent(new dom.window.Event('change'));
+    checkSaved(saved[1]);
+    select.value = saved[0].id;
+    select.dispatchEvent(new dom.window.Event('change'));
+    checkSaved(saved[0]);
+    document.getElementById('connection-form').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+    await until(() => calls.some(call => call.name === 'view'));
+    assert.deepEqual(calls.map(call => call.name), ['connections', 'select_connection', 'view']);
+    assert.equal(calls.find(call => call.name === 'select_connection').data, saved[0].id);
+    assert.equal(calls.find(call => call.name === 'view').data, 'list_devices');
+    assert.equal(JSON.stringify(calls).includes('temporary-fixture-secret'), false);
+  });
+}
+
+test('pairing ignores pending discovery results after switching back to a saved connection', async t => {
+  const dom = new JSDOM(fs.readFileSync('drivers/HmIP-SRH/pair/connect.html', 'utf8'), { runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  const saved = { id: 'saved-ccu', name: 'Saved CCU', restUrl: 'https://saved.local:2122',
+    mqttUrl: 'mqtts://saved.local:8883', hasPassword: true };
+  let release;
+  dom.window.Homey = {
+    __: translate, setTitle() {},
+    async emit(name) {
+      if (name === 'connections') return [saved];
+      return new Promise(resolve => { release = resolve; });
+    },
+  };
+  vm.runInContext(fs.readFileSync('drivers/HmIP-SRH/pair/connect.js', 'utf8'), dom.getInternalVMContext());
+  const { document } = dom.window;
+  const select = document.getElementById('connection');
+  await until(() => !select.disabled);
+  select.value = '';
+  select.dispatchEvent(new dom.window.Event('change'));
+  document.getElementById('find-ccus').click();
+  select.value = saved.id;
+  select.dispatchEvent(new dom.window.Event('change'));
+  release([discoveredCcu]);
+  await until(() => !select.disabled);
+  assert.equal(document.getElementById('restUrl').value, saved.restUrl);
+  assert.equal(document.getElementById('mqttUrl').value, saved.mqttUrl);
+  assert.equal(document.getElementById('ccu-results').hidden, true);
+  assert.equal(document.getElementById('saved-connection-hint').hidden, false);
+});
+
 test('settings rediscovery fills a draft, preserves credentials and connection identity, and saves only on submission', async t => {
   const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
   t.after(() => dom.window.close());

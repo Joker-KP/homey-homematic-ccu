@@ -118,7 +118,7 @@ test('pairing discovers only unpaired HmIP-SRH and stores metadata without crede
   const handlers = new Map();
   await driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
   const connections = await handlers.get('connections')();
-  assert.deepEqual(connections, [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
+  assert.deepEqual(connections.map(({ id, name }) => ({ id, name })), [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
   await handlers.get('select_connection')('fixture-ccu');
   const result = await handlers.get('list_devices')();
   assert.equal(result.length, 1);
@@ -128,6 +128,89 @@ test('pairing discovers only unpaired HmIP-SRH and stores metadata without crede
   driver.devices = [{ getData: () => result[0].data }];
   assert.deepEqual(await handlers.get('list_devices')(), []);
 });
+
+test('pairing exposes saved connection settings without passwords and reuses stored credentials for discovery', async t => {
+  const { driver, app, homey, config, requests } = await setup(t);
+  const saved = { ...config, id: 'fixture-ccu', username: 'fixture-user', password: 'fixture-secret', ccuSerial: 'TESTCCU001' };
+  homey.settings.set('ccu_jack_connections', [saved]);
+  const handlers = new Map();
+  await driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
+  const connections = await handlers.get('connections')();
+  assert.equal(connections.length, 1);
+  for (const key of ['id', 'name', 'restUrl', 'mqttUrl', 'username', 'ca', 'ccuSerial']) {
+    assert.equal(connections[0][key], saved[key]);
+  }
+  assert.equal(connections[0].hasPassword, true);
+  assert.equal(Object.hasOwn(connections[0], 'password'), false);
+  assert.equal(JSON.stringify(connections).includes(saved.password), false);
+  await handlers.get('select_connection')(saved.id);
+  const devices = await handlers.get('list_devices')();
+  assert.equal(devices.length, 1);
+  assert.equal(devices[0].data.connectionId, saved.id);
+  assert.equal(/password|username|restUrl|mqttUrl/.test(JSON.stringify(devices)), false);
+  assert.equal(requests.every(request => request.auth === `Basic ${Buffer.from('fixture-user:fixture-secret').toString('base64')}`), true);
+  assert.equal(app.getConfig(saved.id), saved);
+  assert.equal(app.configs().length, 1);
+});
+
+for (const [model, DriverClass, DeviceClass, fixture] of [
+  ['HmIP-SRH', Driver, Device, { serial, points, topic }],
+  ['HmIP-SLO', SloDriver, SloDevice, slo],
+  ['HmIP-STHO-A', SthoDriver, SthoDevice, stho],
+  ['HmIP-SWDM-2', SwdmDriver, SwdmDevice, swdm],
+]) {
+  test(`${model} pairing and reconnect skip INSTALL_TEST reads while retaining MQTT diagnostics and real UNREACH handling`, async t => {
+    const env = await setup(t, DriverClass);
+    const handlers = new Map();
+    await env.driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
+    await handlers.get('select_connection')('fixture-ccu');
+    const [paired] = await handlers.get('list_devices')();
+    const installTest = paired.store.points.find(point => point.id === 'INSTALL_TEST');
+    assert.equal(installTest.operations, 7);
+    const device = new DeviceClass(env.homey, env.driver, paired.data, paired.store);
+    env.driver.devices = [device];
+    await device.onInit();
+    await until(() => device.getAvailable());
+    await device.updates;
+    const connection = env.app.getConnection('fixture-ccu');
+    assert.equal(connection.watchers.get(fixture.serial).topics.has(installTest.topic), true);
+    const diagnostic = () => device.describe().datapoints.find(point => point.id === 'INSTALL_TEST');
+    assert.equal(diagnostic().pv, null);
+    assert.equal(diagnostic().current, false);
+    for (const [v, ts] of [[true, 2000], [false, 2001]]) {
+      await env.publish(installTest.topic, { v, ts, s: 0 }, { retain: false });
+      await until(() => diagnostic().pv?.ts === ts);
+      await device.updates;
+      assert.equal(diagnostic().pv.v, v);
+      assert.equal(diagnostic().current, true);
+      assert.equal(device.getAvailable(), true);
+    }
+    const snapshots = () => env.requests.filter(request => request.body?.readPaths?.length);
+    assert.equal(snapshots().length, 1);
+    const epoch = connection.epoch;
+    connection.delay = 20;
+    for (const client of Object.values(env.broker.clients)) client.close();
+    await until(() => connection.epoch > epoch && device.connectionEpoch === connection.epoch
+      && device.getAvailable() && snapshots().length === 2);
+    await device.updates;
+    assert.equal(diagnostic().current, false);
+    assert.equal(diagnostic().pv.v, false);
+    for (const request of snapshots()) {
+      assert.equal(request.body.readPaths.includes(installTest.path), false);
+      assert.equal(request.body.readPaths.includes(fixture.points.find(point => point.id === 'UNREACH').path), true);
+      assert.deepEqual(request.body.writePVs, []);
+    }
+    assert.deepEqual(env.triggers, []);
+    await env.publish(fixture.topic('UNREACH'), { v: true, ts: 3000, s: 0 });
+    await until(() => !device.getAvailable());
+    assert.equal(device.describe().reason, 'device.unreachable');
+    await env.publish(fixture.topic('UNREACH'), { v: false, ts: 3001, s: 0 });
+    await until(() => device.getAvailable());
+    await device.updates;
+    assert.deepEqual(env.triggers, []);
+    await device.onDeleted();
+  });
+}
 
 test('device writes are ordered before both Flow triggers; reconnect/configuration changes clean up subscriptions', async t => {
   const env = await setup(t);
@@ -409,7 +492,8 @@ test('SLO pairing selects only unpaired light sensors, requires all four measure
   const handlers = new Map();
   await driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
   await assert.rejects(handlers.get('list_devices')(), /errors.connection_missing/);
-  assert.deepEqual(await handlers.get('connections')(), [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
+  assert.deepEqual((await handlers.get('connections')()).map(({ id, name }) => ({ id, name })),
+    [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
   await handlers.get('select_connection')('fixture-ccu');
   const result = await handlers.get('list_devices')();
   assert.equal(result.length, 1);
@@ -579,7 +663,8 @@ test('STHO pairing filters models and existing pairings, requires both measureme
   const handlers = new Map();
   await driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
   await assert.rejects(handlers.get('list_devices')(), /errors.connection_missing/);
-  assert.deepEqual(await handlers.get('connections')(), [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
+  assert.deepEqual((await handlers.get('connections')()).map(({ id, name }) => ({ id, name })),
+    [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
   await handlers.get('select_connection')('fixture-ccu');
   const result = await handlers.get('list_devices')();
   assert.equal(result.length, 1);
@@ -758,7 +843,8 @@ test('SWDM pairing filters models, requires STATE, skips existing pairings and s
   const handlers = new Map();
   await driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
   await assert.rejects(handlers.get('list_devices')(), /errors.connection_missing/);
-  assert.deepEqual(await handlers.get('connections')(), [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
+  assert.deepEqual((await handlers.get('connections')()).map(({ id, name }) => ({ id, name })),
+    [{ id: 'fixture-ccu', name: 'Fixture CCU' }]);
   await handlers.get('select_connection')('fixture-ccu');
   const result = await handlers.get('list_devices')();
   assert.equal(result.length, 1);

@@ -51,6 +51,9 @@ bundle them in the app. Keep existing graphics unchanged unless requested.
 
 - Receive device datapoints through CCU-Jack MQTT subscriptions.
 - Use VEAP REST for inventory, metadata and explicit state initialization.
+- Never include INSTALL_TEST in automatic REST snapshots, even if marked readable.
+  Keep its MQTT subscription and diagnostic entry; skip ACTION and explicitly
+  non-readable datapoints in snapshots as well.
 - For PS-2 on/off actions, validate the individual VEAP write result and await
   matching relay feedback. Reject offline/obsolete commands and never replay
   them after an outage or connection change.

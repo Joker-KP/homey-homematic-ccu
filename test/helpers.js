@@ -60,8 +60,8 @@ async function fixtures(t, { handler, brokerOptions = {} } = {}) {
   return {
     broker, requests,
     config: { name: 'Fixture CCU', restUrl: `http://127.0.0.1:${restPort}`, mqttUrl: `mqtt://127.0.0.1:${mqttPort}`, username: '', password: '', ca: '' },
-    publish: (topic, pv) => new Promise((resolve, reject) => broker.publish({
-      topic, payload: Buffer.from(JSON.stringify(pv)), qos: 1, retain: true,
+    publish: (topic, pv, { retain = true } = {}) => new Promise((resolve, reject) => broker.publish({
+      topic, payload: Buffer.from(JSON.stringify(pv)), qos: 1, retain,
     }, error => error ? reject(error) : resolve())),
   };
 }

@@ -26,17 +26,28 @@ Device updates arrive through MQTT. REST is used for discovery and a current-val
 snapshot on connection/reconnection, and explicit plug switching commands; there is no state polling or LAST_CHANGE
 system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack.
 
+Automatic state snapshots exclude `INSTALL_TEST`: reading its uninitialized value
+can provoke a radio query and a communication fault on a sleeping HmIP device.
+Action datapoints and datapoints without read permission are also excluded from
+REST snapshots. All remain subscribed through MQTT and visible in diagnostics;
+their values stay unknown or stale until received. This applies to new and already
+paired devices, including reconnects. Existing CCU communication faults still need
+a successful device transmission to clear normally.
+
 ## Connect and pair a device
 
 1. Install CCU-Jack on the CCU3 and pair the device with the CCU as usual.
 2. In Homey, choose **Add Device → HomeMatic CCU → HmIP-SRH**, **HmIP-SLO**,
    **HmIP-STHO-A**, **HmIP-SWDM-2** or **HmIP-PS-2**.
-3. Select a saved connection or choose **Find CCUs**, select your CCU3 and choose
-   **Use selected CCU** to fill suggested CCU-Jack REST and MQTT URLs. You can also
-   enter the URLs manually.
+3. Select a saved connection to display its saved settings read-only. Its stored
+   password is reused automatically; choose **Discover devices** without re-entering
+   connection details. Edit saved connections in the app settings.
+   For a new connection, choose **Add a connection…**, then **Find CCUs**, select your
+   CCU3 and choose **Use selected CCU** to fill suggested CCU-Jack REST and MQTT URLs.
+   You can also enter the URLs manually.
    Typical TLS endpoints are `https://ccu3.local:2122` and
    `mqtts://ccu3.local:8883`. Replace the host with your CCU3's reachable address.
-4. If authentication is enabled, enter a **CCU-Jack** username and password with
+4. For a new connection with authentication enabled, enter a **CCU-Jack** username and password with
    access to device metadata/process values and the device MQTT status topics.
    The same account is used for both endpoints. These are not necessarily your
    CCU WebUI credentials.

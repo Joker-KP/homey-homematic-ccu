@@ -27,6 +27,14 @@ production driver folders. Homey lifecycle, transport and UI integration suites
 remain at the top level of `test/`; fixtures and helpers are shared there.
 `npm test` includes both the top-level and per-driver suites.
 
+All four battery-device fixtures include INSTALL_TEST marked read/write/event.
+Pairing/reconnect regressions verify it stays out of REST readPaths, remains in
+MQTT subscriptions and diagnostics, receives true/false live reports, and becomes
+stale after reconnect without retained data. Real UNREACH still blocks availability
+and clears through normal reports. Transport tests cover filtered response/topic
+alignment, ACTION/event-only/write-only exclusions, empty snapshots and older
+stored metadata without operations.
+
 Coverage includes discovery filtering and duplicate pairing, metadata-driven
 subscriptions, authentication errors, bounded HTTP operations, retained startup
 values, rapid state transitions, duplicate/stale/invalid messages, faults,
@@ -55,6 +63,11 @@ actions, unchanged relay state on failure, and cancellation without replay after
 outages, connection edits, deletion and shutdown, including a delayed HTTP response.
 DOM tests cover pairing for all five models and independent realtime
 updates/removal in a mixed-model settings view.
+Saved-connection pairing tests cover all five models: initial and changed selections
+populate URLs, username and CA without returning the password; Continue reuses the
+saved ID and server-side credentials without saving or scanning again. Switching
+to a new connection clears previous fields/passwords and restores editing. Pending
+discovery replies cannot overwrite a subsequently selected saved connection.
 They also check connections-first tab order, keyboard navigation, restoring the
 last tab, the empty-state shortcut, preserving unsaved credentials across tabs,
 push updates in hidden panels, and retaining expanded datapoints and focus during
@@ -122,6 +135,9 @@ been performed in this workspace.
    using safe device/CCU facilities. Verify availability recovery.
 8. Restart the app and interrupt/restore CCU-Jack. Confirm unavailable reasons,
    subscription recovery and no custom sensor-change triggers for restored state.
+   After a CCU restart, verify pairing and reconnects do not create an UNREACH
+   service message on a sleeping battery device; INSTALL_TEST must not occur in
+   automatic REST readPaths. Do not query INSTALL_TEST manually for this check.
 9. Change connection settings, restart Homey, rename/delete devices and check that
    clients/listeners are released. Delete a connection after removing its devices.
 10. Check the app settings value view on Homey mobile/web for live updates and safe
