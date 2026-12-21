@@ -20,6 +20,11 @@ and datapoint metadata for all five supported models. Discovered
 `mqttStatusTopic` values determine subscriptions; channel numbers are not assumed. Pairing stores metadata and a
 stable saved-connection ID plus sensor serial, without credentials.
 
+Discovery expands the explicit `HmIP-PS-2 9YM` hardware type alias when selecting
+`HmIP-PS-2`, including default connection checks. It does not use a prefix match:
+other plug models remain excluded. Both types use the existing PS-2 driver and
+the same connection-ID/serial identity, with unchanged datapoint validation.
+
 `lib/ccu-jack/connection.js` uses MQTT.js with MQTT 3.1.1, clean sessions and QoS 1
 subscriptions. A connection is shared by devices on the same saved CCU. On every
 connect, each device starts a new initialization epoch, subscribes to its topics
@@ -172,6 +177,8 @@ and capabilities computed by the model's validated state. Compact sensor cards
 use those capabilities rather than converting raw process values in the browser,
 so quality/status gating also applies to the summary. Values/names are rendered
 as text. Unknown readings stay unknown; raw stale values remain in the details.
+This list contains registered Homey devices, not the CCU's complete inventory;
+newly discovered plugs appear here after pairing and device initialization.
 
 Settings have two accessible tabs in this order: CCU connections, Live devices.
 Tabs only hide/show their existing panels, so drafts and realtime listeners remain
@@ -255,6 +262,7 @@ for the transition value; standard capability cards remain controlled by Homey.
 ## Sources and next models
 
 - [HmIP-PS-2 manufacturer specifications](https://homematic-ip.com/en/product/pluggable-switch)
+- [CCU device type suffix example: HmIP-PS-2 9YM](https://homematic-forum.de/forum/viewtopic.php?t=81009)
 - [PS-2 feedback and command channel discussion](https://homematic-forum.de/forum/viewtopic.php?t=84685)
 - [PS-2 device temperature and overheat datapoints](https://homematic-forum.de/forum/viewtopic.php?f=35&t=80884)
 - [Homey capabilities and standard control listeners](https://apps.developer.homey.app/the-basics/devices/capabilities)

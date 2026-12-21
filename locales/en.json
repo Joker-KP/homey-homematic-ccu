@@ -103,7 +103,7 @@
     "credentials_group": "Sign-in and certificate",
     "ca_short_hint": "CA certificate used to verify the CCU-Jack server.",
     "connection_help": "Connection help",
-    "devices_description": "Current device readings. Expand a device to inspect all its datapoints.",
+    "devices_description": "Live values for devices paired with this app. Expand a device to inspect all its datapoints.",
     "go_connections": "Go to CCU connections",
     "all_datapoints": "All datapoints (__count__)",
     "unknown_value": "No current value",

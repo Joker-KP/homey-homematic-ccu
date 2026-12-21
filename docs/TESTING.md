@@ -61,6 +61,10 @@ invalid quality and health gating. Real HTTP/MQTT tests verify true/false comman
 write acknowledgements and permission failures, feedback confirmation, sequential
 actions, unchanged relay state on failure, and cancellation without replay after
 outages, connection edits, deletion and shutdown, including a delayed HTTP response.
+The standard plug fixture reports `HmIP-PS-2 9YM`. Discovery tests include canonical
+and suffixed PS-2 types and exclude similar unsupported model names. A multi-plug
+test pairs both types on one connection, checks the settings API, skips existing
+pairings and verifies that switching one suffixed plug leaves the others unchanged.
 DOM tests cover pairing for all five models and independent realtime
 updates/removal in a mixed-model settings view.
 Saved-connection pairing tests cover all five models: initial and changed selections

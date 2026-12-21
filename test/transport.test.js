@@ -46,6 +46,29 @@ test('discover supported models, filter each driver, derive topics and read a bo
   assert.equal(Object.hasOwn(publicConfig(config), 'password'), false);
 });
 
+test('PS-2 discovery includes canonical and 9YM hardware types and excludes different plug models', async t => {
+  const inventory = [
+    { '~path': '/device/PLUG001', type: 'HmIP-PS-2', title: 'Plug one' },
+    { '~path': '/device/PLUG002', type: 'HmIP-PS-2 9YM', title: 'Plug two' },
+    { '~path': '/device/PLUG003', type: 'HmIP-PS-2 9YM', title: 'Plug three' },
+    { '~path': `/device/${slo.serial}`, type: 'HmIP-SLO', title: 'Light' },
+    ...['HmIP-PS', 'HmIP-PSM', 'HmIP-PSM-2 QHJ', 'HmIP-PS-20', 'HmIP-PS-2-A', 'HmIP-PS-2 9YM EXTRA']
+      .map((type, index) => ({ '~path': `/device/OTHER${index}`, type })),
+  ];
+  const { config } = await fixtures(t, { handler: (req, res) => res.end(JSON.stringify(inventory)) });
+  const client = new VeapClient(config);
+  const plugs = [
+    { serial: 'PLUG001', name: 'Plug one' },
+    { serial: 'PLUG002', name: 'Plug two' },
+    { serial: 'PLUG003', name: 'Plug three' },
+  ];
+  assert.deepEqual(await client.discover('HmIP-PS-2'), plugs);
+  assert.deepEqual(await client.discover(), [...plugs, { serial: slo.serial, name: 'Light' }]);
+  assert.deepEqual(await client.discover(['HmIP-PS-2', 'HmIP-SLO']), [...plugs, { serial: slo.serial, name: 'Light' }]);
+  assert.deepEqual(await client.discover('HmIP-SLO'), [{ serial: slo.serial, name: 'Light' }]);
+  assert.deepEqual(await client.discover('HmIP-SRH'), []);
+});
+
 test('snapshots skip INSTALL_TEST, actions and non-readable points while preserving response/topic alignment', async t => {
   const point = (id, type, operations) => ({
     id, type, operations, path: `/device/${serial}/0/${id}`, topic: `device/status/${serial}/0/${id}`,

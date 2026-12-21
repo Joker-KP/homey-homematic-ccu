@@ -1,6 +1,6 @@
 {
   "name": "com.homematic.ccu",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "private": true,
   "description": "HomeMatic devices through CCU-Jack",
   "main": "app.js",

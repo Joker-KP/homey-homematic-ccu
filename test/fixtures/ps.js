@@ -1,6 +1,7 @@
 'use strict';
 
 const serial = 'TESTPS2001';
+const model = 'HmIP-PS-2 9YM';
 const definitions = [
   ['0', 'UNREACH', 'BOOL', false, '', 5],
   ['0', 'ERROR_CODE', 'INTEGER', 0, '', 5],
@@ -37,4 +38,4 @@ function topic(id, channel) {
   return points.find(point => point.id === id && (channel === undefined || point.channel === channel)).topic;
 }
 
-module.exports = { serial, metadata, points, values, topic };
+module.exports = { serial, model, metadata, points, values, topic };

@@ -103,7 +103,7 @@
     "credentials_group": "Logowanie i certyfikat",
     "ca_short_hint": "Certyfikat CA używany do weryfikacji serwera CCU-Jack.",
     "connection_help": "Pomoc dotycząca połączenia",
-    "devices_description": "Aktualne odczyty urządzeń. Rozwiń wybrane urządzenie, aby zobaczyć wszystkie jego punkty danych.",
+    "devices_description": "Wartości na żywo urządzeń sparowanych z tą aplikacją. Rozwiń urządzenie, aby zobaczyć wszystkie jego punkty danych.",
     "go_connections": "Przejdź do połączeń CCU",
     "all_datapoints": "Wszystkie punkty danych (__count__)",
     "unknown_value": "Brak aktualnej wartości",

@@ -22,6 +22,9 @@ signal strength, a complete datapoint view and a contact-change Flow card.
 signal strength, device temperature, overheating alarm and a complete datapoint view.
 All five models use the same saved CCU-Jack connections.
 
+CCUs may report an HmIP-PS-2 as **HmIP-PS-2 9YM**. Both device types are
+discovered by the **HmIP-PS-2** driver and share the same capabilities and control.
+
 Device updates arrive through MQTT. REST is used for discovery and a current-value
 snapshot on connection/reconnection, and explicit plug switching commands; there is no state polling or LAST_CHANGE
 system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack.
@@ -235,7 +238,9 @@ status datapoints**, including configuration/update flags, raw voltage status,
 reachability and error codes. Each row shows channel/name, value, unit, process
 status and the CCU-Jack timestamp. The page receives push updates and marks old
 values while disconnected; it does not poll the CCU or Homey. Expanded tables stay
-open during updates. With no paired devices, a shortcut opens the connections tab.
+open during updates. This tab lists devices already paired with this Homey app;
+use Homey's Add Device screen to discover and add other CCU devices. With no
+paired devices, a shortcut opens the connections tab.
 
 `RSSI_PEER` remains visible in app settings for reference, but has no device
 capability. Existing paired devices remove the former CCU signal capability

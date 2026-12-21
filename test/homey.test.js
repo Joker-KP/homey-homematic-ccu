@@ -910,6 +910,74 @@ test('PS-2 pairing selects only unpaired plugs with separate feedback and writab
   assert.deepEqual(await missing.get('list_devices')(), []);
 });
 
+test('PS-2 canonical and 9YM plugs pair together, appear in settings and route commands by serial', async t => {
+  const plugs = [
+    { serial: 'TESTPS2A001', type: 'HmIP-PS-2', title: 'Plug A' },
+    { serial: 'TESTPS2B001', type: ps.model, title: 'Plug B' },
+    { serial: 'TESTPS2C001', type: ps.model, title: 'Plug C' },
+  ];
+  const metadata = new Map(plugs.map(plug => [plug.serial, ps.metadata.map(point => ({
+    ...point, '~path': point['~path'].replace(ps.serial, plug.serial),
+    mqttStatusTopic: point.mqttStatusTopic.replace(ps.serial, plug.serial),
+  }))]));
+  const values = new Map(plugs.flatMap((plug, index) => ps.points.map(point => [
+    point.path.replace(ps.serial, plug.serial),
+    { ...ps.values[point.topic], ...(point.id === 'STATE' && point.channel === '2' ? { v: index === 1 } : {}) },
+  ])));
+  const writes = [];
+  const env = await setup(t, PsDriver, { handler: async (req, res) => {
+    const url = new URL(req.url, 'http://fixture');
+    res.setHeader('Content-Type', 'application/json');
+    if (url.pathname === '/~query') {
+      const mask = url.searchParams.get('~path');
+      const plug = plugs.find(plug => mask === `/device/${plug.serial}/*/*`);
+      res.end(JSON.stringify(mask === '/device/*'
+        ? plugs.map(plug => ({ ...plug, '~path': `/device/${plug.serial}` })) : metadata.get(plug?.serial) || []));
+    } else if (url.pathname === '/~exgdata') {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      writes.push(...body.writePVs);
+      res.end(JSON.stringify({ readResults: body.readPaths.map(path => ({ pv: values.get(path) })),
+        writeErrors: body.writePVs.map(() => null) }));
+    } else { res.statusCode = 404; res.end('{}'); }
+  } });
+  const api = require('../api');
+  assert.deepEqual(await api.getDevices({ homey: env.homey }), []);
+  const saved = await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
+  assert.equal(saved.found, 3);
+  const handlers = new Map();
+  await env.driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
+  await handlers.get('select_connection')(saved.id);
+  const discovered = await handlers.get('list_devices')();
+  assert.deepEqual(discovered.map(device => device.data.serial), plugs.map(plug => plug.serial));
+  const paired = discovered.map(device => new PsDevice(env.homey, env.driver, device.data, device.store));
+  env.driver.devices = paired;
+  for (const device of paired) await device.onInit();
+  await until(() => paired.every(device => device.getAvailable()));
+  await Promise.all(paired.map(device => device.updates));
+  const devices = await api.getDevices({ homey: env.homey });
+  assert.deepEqual(devices.map(device => device.serial), plugs.map(plug => plug.serial));
+  assert.equal(devices.every(device => device.model === 'HmIP-PS-2' && device.available), true);
+  assert.deepEqual(devices.map(device => device.capabilities.onoff), [false, true, false]);
+  assert.deepEqual(await handlers.get('list_devices')(), []);
+  const connection = env.app.getConnection(saved.id);
+  assert.equal(connection.watchers.size, 3);
+  assert.equal(Object.keys(env.broker.clients).length, 1);
+  assert.deepEqual(writes, []);
+  const action = paired[2].capabilityListeners.get('onoff')(true);
+  await until(() => writes.length === 1);
+  assert.deepEqual(writes, [{ path: `/device/${plugs[2].serial}/3/STATE`, pv: { v: true } }]);
+  await env.publish(ps.topic('STATE', '2').replace(ps.serial, plugs[2].serial), { v: true, ts: 2000, s: 0 });
+  await action;
+  assert.deepEqual(paired.map(device => device.getCapabilityValue('onoff')), [false, true, true]);
+  assert.deepEqual(env.triggers, []);
+  await Promise.all(paired.map(device => device.onDeleted()));
+  assert.equal(connection.watchers.size, 0);
+  assert.equal(connection.closed, true);
+  assert.deepEqual(await api.getDevices({ homey: env.homey }), []);
+});
+
 test('PS-2 Homey on/off actions write the first virtual channel and wait for actual relay feedback', async t => {
   const env = await setup(t, PsDriver);
   const device = await addPs(env);

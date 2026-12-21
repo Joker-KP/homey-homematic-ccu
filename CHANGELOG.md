@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 — 2026-12-21
+
+- Recognize the CCU-reported HmIP-PS-2 9YM type as HmIP-PS-2 during discovery
+  and connection checks. Preserve the existing driver/device IDs and validate
+  pairing, live settings and independent control of multiple plugs.
 
 - Populate saved CCU details in all five pairing forms and reuse stored passwords
   automatically. Show saved settings read-only, clear fields when adding a new

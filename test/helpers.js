@@ -35,7 +35,7 @@ async function fixtures(t, { handler, brokerOptions = {} } = {}) {
         { '~path': `/device/${slo.serial}`, type: 'HmIP-SLO', title: 'Test light sensor' },
         { '~path': `/device/${stho.serial}`, type: 'HmIP-STHO-A', title: 'Test outdoor sensor' },
         { '~path': `/device/${swdm.serial}`, type: 'HmIP-SWDM-2', title: 'Test magnetic contact' },
-        { '~path': `/device/${ps.serial}`, type: 'HmIP-PS-2', title: 'Test plug' },
+        { '~path': `/device/${ps.serial}`, type: ps.model, title: 'Test plug' },
         { '~path': '/device/OTHER001', type: 'UNSUPPORTED', title: 'Other model' },
       ] : mask === `/device/${slo.serial}/*/*` ? slo.metadata
         : mask === `/device/${stho.serial}/*/*` ? stho.metadata

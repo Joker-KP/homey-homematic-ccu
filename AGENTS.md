@@ -16,6 +16,8 @@ changes with identical timestamps. PS-2 uses Homey's standard on/off actions,
 read-only relay feedback and explicit VEAP writes to the first writable virtual
 STATE channel selected from metadata. Do not implement additional models unless
 requested. README.md and docs/ARCHITECTURE.md describe current behavior.
+The CCU-reported type `HmIP-PS-2 9YM` is an alias of the existing `HmIP-PS-2`
+driver; preserve that driver ID and the connection-ID/serial device identity.
 
 ## Source map
 
