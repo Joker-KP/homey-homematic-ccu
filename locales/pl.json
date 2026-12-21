@@ -46,7 +46,8 @@
     "switch_value": "Stan przełącznika musi oznaczać włączenie lub wyłączenie.",
     "switch_failed": "CCU-Jack odrzucił polecenie przełączenia.",
     "switch_unavailable": "Gniazdko jest offline, niedostępne lub ponownie się łączy. Spróbuj ponownie, gdy będzie dostępne.",
-    "switch_unconfirmed": "Przekaźnik nie potwierdził żądanego stanu w wymaganym czasie. Sprawdź gniazdko oraz powiązania kanałów lub programy CCU."
+    "switch_unconfirmed": "Przekaźnik nie potwierdził żądanego stanu w wymaganym czasie. Sprawdź gniazdko oraz powiązania kanałów lub programy CCU.",
+    "no_buttons": "Nie wykryto sześciu kanałów przycisków ze zdarzeniami krótkiego i długiego naciśnięcia. Usuń urządzenie i sparuj je ponownie."
   },
   "setup": {
     "title": "Połączenia CCU-Jack",
@@ -120,6 +121,8 @@
     "battery_estimate": "Bateria (szacunkowo)",
     "switch_state": "Stan przełącznika",
     "device_temperature": "Temperatura urządzenia",
-    "tamper": "Alarm sabotażowy"
+    "tamper": "Alarm sabotażowy",
+    "voltage": "Napięcie",
+    "signal_strength": "Siła sygnału"
   }
 }

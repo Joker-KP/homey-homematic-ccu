@@ -1,0 +1,67 @@
+{
+  "name": {
+    "en": "HmIP-WRC6",
+    "pl": "HmIP-WRC6"
+  },
+  "class": "button",
+  "capabilities": [
+    "measure_battery",
+    "alarm_battery",
+    "measure_voltage",
+    "measure_signal_strength"
+  ],
+  "energy": {
+    "batteries": [
+      "AAA",
+      "AAA"
+    ]
+  },
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "lan"
+  ],
+  "images": {
+    "small": "{{driverAssetsPath}}/images/small.png",
+    "large": "{{driverAssetsPath}}/images/large.png"
+  },
+  "pair": [
+    {
+      "id": "connect",
+      "navigation": {
+        "next": "list_devices"
+      }
+    },
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "navigation": {
+        "next": "add_devices"
+      }
+    },
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    }
+  ],
+  "capabilitiesOptions": {
+    "measure_signal_strength": {
+      "title": {
+        "en": "Signal strength",
+        "pl": "Siła sygnału"
+      },
+      "units": {
+        "en": "dBm",
+        "pl": "dBm"
+      },
+      "decimals": 0
+    }
+  },
+  "uiComponents": {
+    "summary": [
+      "measure_battery",
+      "alarm_battery"
+    ]
+  }
+}

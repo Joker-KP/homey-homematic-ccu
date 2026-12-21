@@ -12,6 +12,17 @@ const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
 const ps = require('./fixtures/ps');
 const sci = require('./fixtures/sci');
+const wrc6 = require('./fixtures/wrc6');
+
+async function addWrc6(env, metadata = wrc6.points) {
+  const device = new Wrc6Device(env.homey, env.driver,
+    { id: `fixture-ccu:${wrc6.serial}`, serial: wrc6.serial, connectionId: 'fixture-ccu' }, { points: metadata });
+  env.driver.devices = [device];
+  await device.onInit();
+  await until(() => device.getAvailable());
+  await device.updates;
+  return device;
+}
 
 class MockDevice {
   constructor(homey, driver, data, store) {
@@ -50,7 +61,7 @@ class MockDriver {
 }
 
 const originalLoad = Module._load;
-let App, Driver, Device, SloDriver, SloDevice, SthoDriver, SthoDevice, SwdmDriver, SwdmDevice, PsDriver, PsDevice, SciDriver, SciDevice;
+let App, Driver, Device, SloDriver, SloDevice, SthoDriver, SthoDevice, SwdmDriver, SwdmDevice, PsDriver, PsDevice, SciDriver, SciDevice, Wrc6Driver, Wrc6Device;
 try {
   Module._load = function (id, ...args) {
     if (id === 'homey') return { App: class { log() {} error() {} }, Driver: MockDriver, Device: MockDevice };
@@ -69,6 +80,8 @@ try {
   PsDevice = require('../drivers/HmIP-PS-2/device');
   SciDriver = require('../drivers/HmIP-SCI/driver');
   SciDevice = require('../drivers/HmIP-SCI/device');
+  Wrc6Driver = require('../drivers/HmIP-WRC6/driver');
+  Wrc6Device = require('../drivers/HmIP-WRC6/device');
 } finally { Module._load = originalLoad; }
 
 async function setup(t, DriverClass = Driver, fixtureOptions) {
@@ -801,7 +814,7 @@ test('STHO connection edits preserve identity, count all supported models and cl
   const device = await addStho(env);
   const data = { ...device.getData() };
   const saved = await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
-  assert.equal(saved.found, 6);
+  assert.equal(saved.found, 7);
   await until(() => device.getAvailable());
   await device.updates;
   assert.deepEqual(device.getData(), data);
@@ -1407,7 +1420,7 @@ test('SWDM connection edits, rename and shutdown preserve identity, publish diag
   const device = await addSwdm(env);
   const data = { ...device.getData() };
   const saved = await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
-  assert.equal(saved.found, 6);
+  assert.equal(saved.found, 7);
   await until(() => device.getAvailable());
   await device.updates;
   assert.deepEqual(device.getData(), data);
@@ -1687,7 +1700,7 @@ test('SCI connection edits, rename and shutdown preserve identity, publish diagn
   const device = await addSci(env);
   const data = { ...device.getData() };
   const saved = await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' });
-  assert.equal(saved.found, 6);
+  assert.equal(saved.found, 7);
   await until(() => device.getAvailable());
   await device.updates;
   assert.deepEqual(device.getData(), data);
@@ -1761,4 +1774,194 @@ test('SCI pairing filters models, requires STATE, skips existing pairings and st
   await incomplete.driver.onPair({ setHandler: (name, handler) => otherHandlers.set(name, handler) });
   await otherHandlers.get('select_connection')('fixture-ccu');
   assert.deepEqual(await otherHandlers.get('list_devices')(), []);
+});
+
+test('WRC6 pairing filters models, requires six usable buttons, preserves identity and excludes credentials', async t => {
+  const env = await setup(t, Wrc6Driver);
+  const handlers = new Map();
+  await env.driver.onPair({ setHandler: (name, handler) => handlers.set(name, handler) });
+  await assert.rejects(handlers.get('list_devices')(), /errors.connection_missing/);
+  await handlers.get('select_connection')('fixture-ccu');
+  const result = await handlers.get('list_devices')();
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'Test wall remote');
+  assert.deepEqual(result[0].data,
+    { id: `fixture-ccu:${wrc6.serial}`, connectionId: 'fixture-ccu', serial: wrc6.serial });
+  assert.deepEqual(result[0].store.points, wrc6.points);
+  assert.equal(/password|username|mqttUrl|restUrl/.test(JSON.stringify(result)), false);
+  env.driver.devices = [{ getData: () => result[0].data }];
+  assert.deepEqual(await handlers.get('list_devices')(), []);
+  let metadata = wrc6.metadata;
+  const incomplete = await setup(t, Wrc6Driver, { handler: (req, res) => {
+    const mask = new URL(req.url, 'http://fixture').searchParams.get('~path');
+    res.end(JSON.stringify(mask === '/device/*'
+      ? [{ '~path': `/device/${wrc6.serial}`, type: 'HmIP-WRC6' }] : metadata));
+  } });
+  const otherHandlers = new Map();
+  await incomplete.driver.onPair({ setHandler: (name, handler) => otherHandlers.set(name, handler) });
+  await otherHandlers.get('select_connection')('fixture-ccu');
+  for (const patch of [null, { type: 'INTEGER' }, { operations: 1 }]) {
+    metadata = wrc6.metadata.flatMap(point => point['~path'].includes('/6/')
+      ? patch ? [{ ...point, ...patch }] : [] : [point]);
+    assert.deepEqual(await otherHandlers.get('list_devices')(), []);
+  }
+});
+
+test('WRC6 initializes health without presses, suppresses retained events and selects the button on all Flow cards', async t => {
+  const env = await setup(t, Wrc6Driver);
+  for (const [topic, pv] of Object.entries(wrc6.values)) {
+    await env.publish(topic, topic.includes('/PRESS_') ? { ...pv, v: true } : pv);
+  }
+  const device = await addWrc6(env);
+  assert.deepEqual([...device.capabilities.keys()], require('../drivers/HmIP-WRC6/driver.compose.json').capabilities);
+  assert.equal(device.getCapabilityValue('measure_battery'), 80);
+  assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);
+  assert.deepEqual(env.triggers, []);
+  const definitions = require('../drivers/HmIP-WRC6/driver.flow.compose.json').triggers;
+  for (let button = 1; button <= 6; button++) {
+    for (const [id, press] of Object.entries(require('../drivers/HmIP-WRC6/state').PRESSES)) {
+      await env.publish(wrc6.topic(id, String(button)), { v: true, ts: 2000, s: 0 }, { retain: false });
+      const count = (button - 1) * 4 + Object.keys(require('../drivers/HmIP-WRC6/state').PRESSES).indexOf(id) + 1;
+      await until(() => env.triggers.length === count);
+      const trigger = env.triggers.at(-1);
+      assert.equal(trigger.id, `HmIP-WRC6-${press}`);
+      assert.deepEqual(trigger.args, [device, { button }, { button }]);
+      const listener = env.listeners.get(trigger.id);
+      for (let selected = 1; selected <= 6; selected++) {
+        assert.equal(await listener({ button: String(selected) }, { button }), selected === button);
+      }
+      assert.equal(definitions.find(card => card.id === trigger.id).args[0].values[button - 1].id, String(button));
+    }
+  }
+  assert.equal(device.describe().datapoints.length, wrc6.points.length);
+  assert.equal(device.describe().model, 'HmIP-WRC6');
+  assert.ok(env.events.some(event => event.name === 'srh_device' && event.data.model === 'HmIP-WRC6'));
+  await until(() => env.requests.some(request => request.body));
+  const reads = env.requests.flatMap(request => request.body?.readPaths || []);
+  assert.equal(reads.some(path => /PRESS_|INSTALL_TEST/.test(path)), false);
+  assert.ok(reads.some(path => path.endsWith('/UNREACH')));
+});
+
+test('WRC6 preserves equal-timestamp repeated presses behind slow Flows and delayed snapshots and handles rejected triggers', async t => {
+  const env = await setup(t, Wrc6Driver);
+  for (const [topic, pv] of Object.entries(wrc6.values)) await env.publish(topic, pv);
+  const connection = env.app.getConnection('fixture-ccu');
+  const snapshot = connection.veap.snapshot.bind(connection.veap);
+  let releaseSnapshot;
+  const snapshotGate = new Promise(resolve => { releaseSnapshot = resolve; });
+  t.after(releaseSnapshot);
+  let waiting = false;
+  connection.veap.snapshot = async points => {
+    const result = await snapshot(points);
+    waiting = true;
+    await snapshotGate;
+    return result;
+  };
+  const device = await addWrc6(env);
+  await until(() => waiting);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  t.after(release);
+  const card = env.driver.presses.get('short');
+  const trigger = card.trigger;
+  card.trigger = async (...args) => {
+    assert.equal(device.getAvailable(), true);
+    await trigger(...args);
+    if (env.triggers.length === 1) { await gate; throw new Error('Synthetic Flow failure'); }
+  };
+  const expected = Array.from({ length: 61 }, (_, index) => index % 6 + 1);
+  await Promise.all(expected.map(button => env.publish(wrc6.topic('PRESS_SHORT', String(button)),
+    { v: true, ts: 1000, s: 0 }, { retain: false })));
+  await until(() => env.triggers.length === 1);
+  release();
+  await until(() => env.triggers.length === expected.length);
+  await device.updates;
+  assert.deepEqual(env.triggers.map(trigger => trigger.args[1].button), expected);
+  releaseSnapshot();
+  await env.publish(wrc6.topic('LOW_BAT'), { v: true, ts: 2000, s: 0 });
+  await until(() => device.getCapabilityValue('alarm_battery') === true);
+  assert.equal(device.getCapabilityValue('measure_battery'), 10);
+  assert.equal(env.triggers.length, expected.length);
+  for (const pv of [{ v: false, ts: 2000, s: 0 }, { v: 'true', ts: 2000, s: 0 }, { v: true, ts: 2000, s: 64 }]) {
+    await env.publish(wrc6.topic('PRESS_SHORT', '1'), pv, { retain: false });
+  }
+  await until(() => device.state.values.get(wrc6.topic('PRESS_SHORT', '1'))?.s === 64);
+  await device.updates;
+  assert.equal(env.triggers.length, expected.length);
+});
+
+test('WRC6 shares connections with all sensors, suppresses outage/reconnect replay and cleans up independently', async t => {
+  const env = await setup(t, Wrc6Driver);
+  const remote = await addWrc6(env);
+  const others = [];
+  for (const [DriverClass, DeviceClass, fixture] of [
+    [Driver, Device, { serial, points }], [SloDriver, SloDevice, slo], [SthoDriver, SthoDevice, stho],
+    [PsDriver, PsDevice, ps], [SwdmDriver, SwdmDevice, swdm], [SciDriver, SciDevice, sci],
+  ]) {
+    const driver = new DriverClass();
+    driver.homey = env.homey;
+    driver.devices = [];
+    await driver.onInit();
+    const device = new DeviceClass(env.homey, driver,
+      { id: `fixture-ccu:${fixture.serial}`, serial: fixture.serial, connectionId: 'fixture-ccu' }, { points: fixture.points });
+    driver.devices = [device];
+    await device.onInit();
+    others.push(device);
+  }
+  await until(() => others.every(device => device.getAvailable()));
+  const connection = env.app.getConnection('fixture-ccu');
+  assert.equal(connection.watchers.size, 7);
+  assert.equal(Object.keys(env.broker.clients).length, 1);
+  connection.retryMin = connection.delay = 30;
+  connection.retryMax = 60;
+  for (const client of Object.values(env.broker.clients)) client.close();
+  await until(() => !remote.getAvailable() && others.every(device => !device.getAvailable()));
+  assert.equal(remote.describe().reason, 'device.bridge_offline');
+  assert.equal(remote.describe().datapoints.every(point => !point.current), true);
+  await env.publish(wrc6.topic('PRESS_SHORT', '1'), { v: true, ts: 3000, s: 0 });
+  await until(() => remote.getAvailable() && others.every(device => device.getAvailable()));
+  await remote.updates;
+  assert.deepEqual(env.triggers, []);
+  await env.publish(wrc6.topic('PRESS_SHORT', '1'), { v: true, ts: 3000, s: 0 }, { retain: false });
+  await until(() => env.triggers.length === 1);
+  const data = { ...remote.getData() };
+  assert.equal((await env.app.saveConnection({ ...env.config, id: 'fixture-ccu' })).found, 7);
+  await until(() => remote.getAvailable() && others.every(device => device.getAvailable()));
+  await remote.updates;
+  assert.deepEqual(remote.getData(), data);
+  assert.equal(env.triggers.length, 1);
+  const current = env.app.getConnection('fixture-ccu');
+  await remote.onRenamed();
+  await remote.onDeleted();
+  assert.equal(current.closed, false);
+  assert.equal(current.watchers.size, 6);
+  assert.ok(env.events.some(event => event.name === 'srh_removed' && event.data === data.id));
+  await Promise.all(others.map(device => device.onUninit()));
+  assert.equal(current.closed, true);
+  assert.equal(current.retryTimer, null);
+});
+
+test('WRC6 deletion cancels queued presses and missing stored button metadata reports the localized error', async t => {
+  const env = await setup(t, Wrc6Driver);
+  const device = await addWrc6(env);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  t.after(release);
+  const card = env.driver.presses.get('long');
+  const trigger = card.trigger;
+  card.trigger = async (...args) => { await trigger(...args); await gate; };
+  await Promise.all([1, 2, 3].map(button => env.publish(wrc6.topic('PRESS_LONG', String(button)),
+    { v: true, ts: 2000, s: 0 }, { retain: false })));
+  await until(() => env.triggers.length === 1);
+  const deletion = device.onDeleted();
+  release();
+  await deletion;
+  await device.restartConnection();
+  assert.equal(env.triggers.length, 1);
+  assert.equal(env.app.devices.size, 0);
+  const incomplete = new Wrc6Device(env.homey, env.driver, device.getData(), { points: [] });
+  await incomplete.onInit();
+  assert.equal(incomplete.getAvailable(), false);
+  assert.equal(incomplete.describe().reason, 'errors.no_buttons');
+  await incomplete.onDeleted();
 });

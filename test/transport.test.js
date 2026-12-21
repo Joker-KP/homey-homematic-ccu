@@ -15,6 +15,7 @@ const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
 const ps = require('./fixtures/ps');
 const sci = require('./fixtures/sci');
+const wrc6 = require('./fixtures/wrc6');
 
 test('discover supported models, filter each driver, derive topics and read a bounded snapshot', async t => {
   const { config, requests } = await fixtures(t);
@@ -27,6 +28,7 @@ test('discover supported models, filter each driver, derive topics and read a bo
     { serial: swdm.serial, name: 'Test magnetic contact' },
     { serial: ps.serial, name: 'Test plug' },
     { serial: sci.serial, name: 'Test contact interface' },
+    { serial: wrc6.serial, name: 'Test wall remote' },
   ]);
   assert.deepEqual(await client.discover('HmIP-SRH'), [{ serial, name: 'Test window' }]);
   assert.deepEqual(await client.discover('HmIP-SLO'), [{ serial: slo.serial, name: 'Test light sensor' }]);
@@ -34,6 +36,8 @@ test('discover supported models, filter each driver, derive topics and read a bo
   assert.deepEqual(await client.discover('HmIP-SWDM-2'), [{ serial: swdm.serial, name: 'Test magnetic contact' }]);
   assert.deepEqual(await client.discover('HmIP-PS-2'), [{ serial: ps.serial, name: 'Test plug' }]);
   assert.deepEqual(await client.discover('HmIP-SCI'), [{ serial: sci.serial, name: 'Test contact interface' }]);
+  assert.deepEqual(await client.discover('HmIP-WRC6'), [{ serial: wrc6.serial, name: 'Test wall remote' }]);
+  assert.deepEqual(await client.datapoints(wrc6.serial), wrc6.points);
   assert.deepEqual(await client.datapoints(sci.serial), sci.points);
   assert.deepEqual(await client.datapoints(ps.serial), ps.points);
   assert.deepEqual(await client.datapoints(swdm.serial), swdm.points);
@@ -300,4 +304,60 @@ test('MQTT distinguishes first-seen DUP packets from replays, preserves equal-ti
   send(1, 1, true, clients[1]);
   assert.equal(state.contact(), true);
   assert.deepEqual(changes, [true, false, true, false, true, false, true, true]);
+});
+
+test('WRC6 snapshots never read button actions even with legacy BOOL/readable metadata', async t => {
+  const { config, requests } = await fixtures(t);
+  const client = new VeapClient(config);
+  const metadata = wrc6.points.map(point => point.id.startsWith('PRESS_') ? { ...point, type: 'BOOL', operations: 7 } : point);
+  const snapshots = await client.snapshot(metadata);
+  const expected = metadata.filter(point => point.channel === '0' && point.id !== 'INSTALL_TEST');
+  assert.deepEqual(snapshots.map(value => value.topic), expected.map(point => point.topic));
+  assert.deepEqual(requests[0].body, { readPaths: expected.map(point => point.path), writePVs: [] });
+});
+
+test('WRC6 MQTT preserves identical live actions and first-seen DUP but suppresses proven packet replays across reconnects', async t => {
+  const clients = [];
+  const connect = () => {
+    const client = new EventEmitter();
+    client.subscribe = (topics, options, callback) => callback(null, topics.map(topic => ({ topic, qos: 1 })));
+    client.end = () => client.emit('close');
+    clients.push(client);
+    return client;
+  };
+  const connection = new JackConnection({ mqttUrl: 'mqtt://fixture' }, { connect, retryMin: 1, retryMax: 2 });
+  t.after(() => connection.close());
+  connection.veap.snapshot = async () => wrc6.points.filter(point => point.channel === '0' && point.id !== 'INSTALL_TEST')
+    .map(point => ({ topic: point.topic, pv: wrc6.values[point.topic] }));
+  const state = new (require('../drivers/HmIP-WRC6/state').Wrc6State)(wrc6.points);
+  const events = [];
+  connection.watch(wrc6.serial, wrc6.points, {
+    onStart: () => state.connect(), onOffline: () => state.disconnect(),
+    onData: (topic, pv, flags) => {
+      const result = state.accept(topic, pv, flags);
+      if (result?.changed) events.push(result.changed);
+    },
+  });
+  clients[0].emit('connect');
+  await until(() => state.availability() === null);
+  const send = (messageId, dup = false, client = clients[0], retain = false) => client.emit('message',
+    wrc6.topic('PRESS_SHORT', '2'), Buffer.from(JSON.stringify({ v: true, ts: 2000, s: 0 })),
+    { messageId, dup, qos: 1, retain });
+  send(1);
+  send(2);
+  send(3, true);
+  send(3, true);
+  send(2, true);
+  assert.equal(events.length, 3);
+  send(1);
+  assert.equal(events.length, 4);
+  send(4, false, clients[0], true);
+  assert.equal(events.length, 4);
+  clients[0].emit('close');
+  await until(() => clients.length === 2);
+  clients[1].emit('connect');
+  await until(() => state.availability() === null);
+  send(1, true, clients[1]);
+  assert.equal(events.length, 5);
+  assert.equal(events.every(event => event.button === 2 && event.press === 'short'), true);
 });

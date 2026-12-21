@@ -22,7 +22,9 @@ signal strength, a complete datapoint view and a contact-change Flow card.
 signal strength, device temperature, overheating alarm and a complete datapoint view.
 **HmIP-SCI is implemented:** discovery, pairing, contact state, tamper alarm,
 battery, voltage, low-battery alarm, signal, diagnostics and a contact-change Flow.
-All six models use the same saved CCU-Jack connections.
+**HmIP-WRC6 is implemented:** discovery, pairing, six-button short/long press events,
+optional long-start/release events, battery, voltage, signal strength and full diagnostics.
+All seven models use the same saved CCU-Jack connections.
 
 CCUs may report an HmIP-PS-2 as **HmIP-PS-2 9YM**. Both device types are
 discovered by the **HmIP-PS-2** driver and share the same capabilities and control.
@@ -33,7 +35,7 @@ system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack
 
 Automatic state snapshots exclude `INSTALL_TEST`: reading its uninitialized value
 can provoke a radio query and a communication fault on a sleeping HmIP device.
-Action datapoints and datapoints without read permission are also excluded from
+Button event datapoints (`PRESS_*`), action datapoints and datapoints without read permission are also excluded from
 REST snapshots. All remain subscribed through MQTT and visible in diagnostics;
 their values stay unknown or stale until received. This applies to new and already
 paired devices, including reconnects. Existing CCU communication faults still need
@@ -43,7 +45,7 @@ a successful device transmission to clear normally.
 
 1. Install CCU-Jack on the CCU3 and pair the device with the CCU as usual.
 2. In Homey, choose **Add Device → HomeMatic CCU → HmIP-SRH**, **HmIP-SLO**,
-   **HmIP-STHO-A**, **HmIP-SWDM-2**, **HmIP-PS-2** or **HmIP-SCI**.
+   **HmIP-STHO-A**, **HmIP-SWDM-2**, **HmIP-PS-2**, **HmIP-SCI** or **HmIP-WRC6**.
 3. Select a saved connection to display its saved settings read-only. Its stored
    password is reused automatically; choose **Discover devices** without re-entering
    connection details. Edit saved connections in the app settings.
@@ -216,6 +218,21 @@ availability. Settings show validated contact, tamper and battery values plus
 every discovered datapoint. Configure contact polarity, transmission delay and
 filtering on the CCU; the app reports the received state without inferring toggles.
 
+The HmIP-WRC6 wall remote exposes `measure_battery` (estimated), `alarm_battery`,
+`measure_voltage` and `measure_signal_strength` in dBm. It uses two **AAA** cells
+and the same **2.4–3.0 V** battery estimate as SCI. Voltage status gates the matching
+channel's reading. The settings summary shows battery, voltage and signal strength;
+the datapoint table includes all six buttons and every discovered maintenance value.
+Availability depends on broker connectivity and discovered health datapoints, and
+does not require pressing a button first.
+
+Button channels are **1: top left, 2: top right, 3: middle left, 4: middle right,
+5: bottom left, 6: bottom right**. Pairing requires short and long press event
+metadata for every button. Configure button behavior in the CCU; if no events reach
+CCU-Jack, check that the corresponding channels are enabled for CCU notifications
+(for some configurations, an otherwise empty CCU program referencing the buttons
+is necessary). Verify actual behavior on your CCU/firmware.
+
 The HmIP-PS-2 pluggable switch exposes:
 
 | CCU datapoint | Homey capability |
@@ -322,6 +339,26 @@ invalid state and unchanged reports establish state without this custom trigger.
 Homey's standard contact, battery, voltage and signal cards/tags remain
 available; SCI also exposes Homey's standard tamper-alarm cards. Their
 initialization and trigger behavior is controlled by Homey.
+
+HmIP-WRC6 adds four device triggers, each with a button selector and a numeric
+**Button number** tag:
+
+| Flow ID | Received CCU event |
+| --- | --- |
+| `HmIP-WRC6-short` | `PRESS_SHORT` |
+| `HmIP-WRC6-long` | `PRESS_LONG` (may repeat while held) |
+| `HmIP-WRC6-long-start` | `PRESS_LONG_START`, when exposed by firmware |
+| `HmIP-WRC6-long-release` | `PRESS_LONG_RELEASE`, when exposed by firmware |
+
+A valid live `true` action triggers its card while the device is available, even
+on the first press and when value/timestamp equal the preceding report. This differs
+from contact change detection: presses do not need an opposite value between events.
+False values, invalid/bad-quality reports, retained values, REST snapshots and proven
+MQTT retransmissions do not trigger cards. Delivered events are processed in arrival
+order, awaiting each Flow. Long-start/release are never inferred from timers or other
+events. Startup/reconnection does not replay the retained last press, and missed
+presses during an outage cannot be reconstructed. Hardware/firmware verification
+is still required before relying on physical button timing.
 
 HmIP-PS-2 uses Homey's standard `onoff` action, condition and change cards, plus
 temperature, signal and heat-alarm cards. It adds no custom Flow cards. MQTT state

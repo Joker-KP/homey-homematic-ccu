@@ -1,11 +1,11 @@
 # CCU-Jack integration
 
-All six drivers, HmIP-SRH, HmIP-SLO, HmIP-STHO-A, HmIP-SWDM-2, HmIP-PS-2 and HmIP-SCI, are implemented.
+All seven drivers, HmIP-SRH, HmIP-SLO, HmIP-STHO-A, HmIP-SWDM-2, HmIP-PS-2, HmIP-SCI and HmIP-WRC6, are implemented.
 
 ## Data path
 
 ```text
-HmIP-SRH/SLO/STHO-A/SWDM-2/PS-2/SCI -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
+HmIP-SRH/SLO/STHO-A/SWDM-2/PS-2/SCI/WRC6 -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
                                                    -> per-device update queue
                                                    -> native capabilities -> custom Flows
                                                    -> live app settings value table
@@ -16,7 +16,7 @@ CCU relay feedback -> MQTT -> native onoff -> action confirmation
 ```
 
 `lib/ccu-jack/veap.js` uses CCU-Jack 2.4+'s `~query` service to find inventory
-and datapoint metadata for all six supported models. Discovered
+and datapoint metadata for all seven supported models. Discovered
 `mqttStatusTopic` values determine subscriptions; channel numbers are not assumed. Pairing stores metadata and a
 stable saved-connection ID plus sensor serial, without credentials.
 
@@ -35,8 +35,9 @@ Snapshots explicitly exclude `INSTALL_TEST`, even when its operations include re
 permission. In CCU-Jack 2.14 an uncached read falls back to ReGa `.Value()`; on an
 uninitialized INSTALL_TEST that can cause a radio query to a sleeping battery device
 and set `UNREACH` ([upstream investigation](https://github.com/OpenCCU/OpenCCU/issues/3290#issuecomment-3877956232)).
-ACTION points and points whose metadata explicitly lacks the read bit are also
-excluded. Older paired metadata without operations still initializes other state
+Known button event IDs (`PRESS_SHORT`, `PRESS_LONG`, `PRESS_LONG_START`,
+`PRESS_LONG_RELEASE`), ACTION points and points whose metadata explicitly lacks
+the read bit are also excluded. Older paired metadata without operations still initializes other state
 values. Response counts and topic mapping use the filtered read list; an empty list
 causes no HTTP request. Filtering happens only at snapshot time, so pairing stores,
 MQTT subscriptions and complete diagnostics retain every discovered datapoint.
@@ -60,12 +61,12 @@ MQTT duplicate packets and same-value reports do not invent changes. A delayed
 REST snapshot cannot overwrite equally new or newer MQTT values.
 
 Retained values and REST snapshots establish state without custom change Flows.
-The first live report for each measurement without a valid baseline also establishes state. Only a
+For measurement/contact drivers, the first live report for each measurement without a valid baseline also establishes state. Only a
 later live transition while the device is available can trigger a custom card. SLO status changes/recovery do not trigger measurement cards.
 On reconnect, old capabilities remain last-known values until fresh initialization;
 the diagnostics page marks stale rows. No missed transitions are synthesized.
 
-`lib/ccu-jack/device.js` shares the lifecycle for all six models and serializes
+`lib/ccu-jack/device.js` shares the lifecycle for all seven models and serializes
 capability writes, availability changes and Flow triggers. Custom triggers see the updated state and availability. Standard capability cards
 are controlled by Homey and have Homey's own initialization semantics.
 
@@ -80,7 +81,7 @@ status message as well.
 ## UI and configuration
 
 `lib/ccu-jack/discovery.js` provides one shared, user-initiated eQ-3 UDP scan for
-all six pairing screens and the authenticated `POST /discovery` settings API.
+all seven pairing screens and the authenticated `POST /discovery` settings API.
 The five-second operation binds an ephemeral IPv4 port, broadcasts a numeric-byte
 probe to UDP 43439, validates reply headers, CCU3 types, serials and source addresses,
 and deduplicates serial/address pairs. Responses are limited to 1024 bytes and
@@ -118,7 +119,7 @@ are calculated locally. App settings show every discovered status
 datapoint, including `RSSI_PEER` for reference. Device initialization removes the former
 `measure_signal_strength.ccu` capability from existing paired sensors.
 Pairing uses `lib/ccu-jack/pair.js` with an explicit model filter and required
-measurement IDs, so drivers cannot pair each other's devices. All six have
+measurement IDs, so drivers cannot pair each other's devices. All seven have
 the same connection editor view. Connection checks count all supported models.
 
 Pairing receives saved connection details through the password-redacted connection
@@ -182,7 +183,7 @@ any transmission delay/debounce need verification on actual hardware.
 
 The browser gets one snapshot via the authenticated app API and subsequent values
 through Homey realtime events, without polling. The legacy `srh_device` and
-`srh_removed` event names serve all six models; diagnostics include the model ID
+`srh_removed` event names serve all seven models; diagnostics include the model ID
 and capabilities computed by the model's validated state. Compact sensor cards
 use those capabilities rather than converting raw process values in the browser,
 so quality/status gating also applies to the summary. Values/names are rendered
@@ -270,8 +271,49 @@ true is open and false is closed. It fires for each validated live edge after
 updating the native `alarm_contact` capability and availability. Use the event tag
 for the transition value; standard capability cards remain controlled by Homey.
 
+## WRC6 button events
+
+`drivers/HmIP-WRC6/state.js` maps metadata topics to channels 1–6, preserving the
+physical button numbers. Pairing requires `PRESS_SHORT` and `PRESS_LONG` on every
+button, with ACTION or BOOL metadata and event permission when operations are
+provided. `PRESS_LONG_START` and `PRESS_LONG_RELEASE` are optional extensions.
+All discovered points remain subscribed and visible in diagnostics, including
+unrecognized points. Automatic snapshots also exclude the four known button IDs
+when older or inconsistent metadata labels them readable BOOLs.
+
+A press is an event rather than a value transition: each valid live true report
+emits `{ button, press }`, including the first report, repeated true values and
+equal timestamps. There is no baseline, debounce, inferred release, or long-press
+timer. False reports and bad-quality/invalid payloads remain diagnostic updates.
+Retained/snapshot/duplicate reports never trigger. Older reports in the current
+epoch are rejected by the shared process-value validator. Transport-level replay
+detection still permits first-seen DUP packets and fresh packet-ID reuse.
+
+Availability uses the shared health checks, so event-only button datapoints do not
+block initialization. Missing/invalid health, UNREACH, explicit ERROR_CODE faults
+and a disconnected broker suppress presses independently. Reconnect clears the
+current-value epoch; retained last presses are never replayed. Events received
+while unavailable are not queued for later replay. Outage delivery guarantees
+require verification of the actual CCU-Jack/broker configuration.
+
+The shared device queue awaits capability updates, availability and each Flow
+before accepting the next queued report. Four device cards `HmIP-WRC6-{short,long,
+long-start,long-release}` filter by a string button selector (`1`–`6`); the trigger
+state and numeric `button` token carry the received channel. A rejected Flow is
+handled without blocking later reports. Connection changes and deletion discard
+obsolete queued operations using the existing generation guard.
+
+Native battery, low-battery alarm, voltage/status and RSSI follow the two-AAA
+conversion used by SCI; they do not depend on button state. The settings page shows
+validated voltage, signal and battery values plus the complete raw datapoint table.
+WRC6 uses the shared pairing editor and connection-ID/serial identity.
+
 ## Sources and next models
 
+- [HmIP-WRC6 manufacturer manual](https://homematic-ip.com/sites/default/files/downloads/142308a0_hmip-wrc6_um_ge.pdf)
+- [Manufacturer datapoint reference: WRC6_V1, channels 1–6](https://www.eq-3.de/Downloads/eq3/download%20bereich/hm_web_ui_doku/HmIP_Device_Documentation.pdf)
+- [Firmware-dependent WRC6 long-start/release datapoints](https://forum.fhem.de/index.php?topic=123686.315)
+- [CCU button notification setup example](https://community.openhab.org/t/hmip-wrc6-channels-for-press-short-missing/26529)
 - [HmIP-SCI manufacturer specifications](https://homematic-ip.com/en/product/contact-interface)
 - [Manufacturer datapoint reference: SCI_V1, STATE and SABOTAGE](https://www.eq-3.de/Downloads/eq3/download%20bereich/hm_web_ui_doku/HmIP_Device_Documentation.pdf)
 

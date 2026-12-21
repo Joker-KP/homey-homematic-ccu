@@ -7,7 +7,8 @@ through CCU-Jack. The minimum Homey version is 12.2.0. Use CommonJS JavaScript,
 two-space indentation, single quotes and semicolons. Use Node.js 24+ for the
 current Homey CLI and keep app code compatible with the target Homey runtime.
 
-HmIP-SRH, HmIP-SLO, HmIP-STHO-A, HmIP-SWDM-2, HmIP-PS-2 and HmIP-SCI are implemented through CCU-Jack:
+HmIP-SRH, HmIP-SLO, HmIP-STHO-A, HmIP-SWDM-2, HmIP-PS-2, HmIP-SCI and HmIP-WRC6
+are implemented through CCU-Jack:
 discovery/pairing, MQTT updates, native values and a complete datapoint view.
 SRH has six custom Flow cards; SLO has four illuminance-change triggers; STHO-A
 uses Homey's standard temperature and humidity Flow cards. SWDM-2 has a contact
@@ -15,8 +16,11 @@ change trigger that preserves each received live edge, including rapid Boolean
 changes with identical timestamps. PS-2 uses Homey's standard on/off actions,
 read-only relay feedback and explicit VEAP writes to the first writable virtual
 STATE channel selected from metadata. SCI uses the shared contact-edge handling
-and exposes SABOTAGE as an independent tamper alarm. Do not implement additional models unless
-requested. README.md and docs/ARCHITECTURE.md describe current behavior.
+and exposes SABOTAGE as an independent tamper alarm. WRC6 has six button channels
+with short/long press event Flows and optional
+long-start/release events; repeated live true actions are separate presses, including
+equal timestamps. Retained/snapshot values never trigger button Flows.
+Do not implement additional models unless requested. README.md and docs/ARCHITECTURE.md describe current behavior.
 The CCU-reported type `HmIP-PS-2 9YM` is an alias of the existing `HmIP-PS-2`
 driver; preserve that driver ID and the connection-ID/serial device identity.
 
@@ -91,7 +95,7 @@ npm run validate
 npm run validate:publish
 ```
 
-Check `.homeybuild/` contains the app and six drivers but no development files or
+Check `.homeybuild/` contains the app and seven drivers but no development files or
 local configuration. Homey build/validation regenerates `app.json` and
 `.homeybuild/`; avoid those commands for a read-only review.
 

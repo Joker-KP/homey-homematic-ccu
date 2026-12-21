@@ -29,6 +29,7 @@ function onHomeyReady(Homey) {
     ],
     'HmIP-STHO-A': [['measure_temperature', 'temperature', '°C'], ['measure_humidity', 'humidity', '%']],
     'HmIP-SWDM-2': [['alarm_contact', 'contact', 'contact']],
+    'HmIP-WRC6': [['measure_voltage', 'voltage', 'V'], ['measure_signal_strength', 'signal_strength', 'dBm']],
     'HmIP-SCI': [['alarm_contact', 'contact', 'contact'], ['alarm_tamper', 'tamper', 'alarm']],
     'HmIP-PS-2': [['onoff', 'switch_state', 'switch'], ['measure_temperature', 'device_temperature', '°C']],
   };

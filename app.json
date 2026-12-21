@@ -310,6 +310,342 @@
             "filter": "driver_id=HmIP-SWDM-2"
           }
         ]
+      },
+      {
+        "id": "HmIP-WRC6-short",
+        "title": {
+          "en": "Button was pressed briefly",
+          "pl": "Krótkie naciśnięcie przycisku"
+        },
+        "titleFormatted": {
+          "en": "Button was pressed briefly ([[button]])",
+          "pl": "Krótkie naciśnięcie przycisku ([[button]])"
+        },
+        "hint": {
+          "en": "Live CCU-Jack events only. Long-start and release require matching device datapoints. Long events may repeat while held.",
+          "pl": "Tylko bieżące zdarzenia CCU-Jack. Rozpoczęcie i zwolnienie wymagają odpowiednich punktów danych urządzenia. Długie naciśnięcie może wysyłać wiele zdarzeń."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=HmIP-WRC6"
+          },
+          {
+            "name": "button",
+            "type": "dropdown",
+            "title": {
+              "en": "Button",
+              "pl": "Przycisk"
+            },
+            "values": [
+              {
+                "id": "1",
+                "label": {
+                  "en": "1 — Top left",
+                  "pl": "1 — Górny lewy"
+                }
+              },
+              {
+                "id": "2",
+                "label": {
+                  "en": "2 — Top right",
+                  "pl": "2 — Górny prawy"
+                }
+              },
+              {
+                "id": "3",
+                "label": {
+                  "en": "3 — Middle left",
+                  "pl": "3 — Środkowy lewy"
+                }
+              },
+              {
+                "id": "4",
+                "label": {
+                  "en": "4 — Middle right",
+                  "pl": "4 — Środkowy prawy"
+                }
+              },
+              {
+                "id": "5",
+                "label": {
+                  "en": "5 — Bottom left",
+                  "pl": "5 — Dolny lewy"
+                }
+              },
+              {
+                "id": "6",
+                "label": {
+                  "en": "6 — Bottom right",
+                  "pl": "6 — Dolny prawy"
+                }
+              }
+            ]
+          }
+        ],
+        "tokens": [
+          {
+            "name": "button",
+            "type": "number",
+            "title": {
+              "en": "Button number",
+              "pl": "Numer przycisku"
+            }
+          }
+        ]
+      },
+      {
+        "id": "HmIP-WRC6-long",
+        "title": {
+          "en": "Button was pressed long",
+          "pl": "Długie naciśnięcie przycisku"
+        },
+        "titleFormatted": {
+          "en": "Button was pressed long ([[button]])",
+          "pl": "Długie naciśnięcie przycisku ([[button]])"
+        },
+        "hint": {
+          "en": "Live CCU-Jack events only. Long-start and release require matching device datapoints. Long events may repeat while held.",
+          "pl": "Tylko bieżące zdarzenia CCU-Jack. Rozpoczęcie i zwolnienie wymagają odpowiednich punktów danych urządzenia. Długie naciśnięcie może wysyłać wiele zdarzeń."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=HmIP-WRC6"
+          },
+          {
+            "name": "button",
+            "type": "dropdown",
+            "title": {
+              "en": "Button",
+              "pl": "Przycisk"
+            },
+            "values": [
+              {
+                "id": "1",
+                "label": {
+                  "en": "1 — Top left",
+                  "pl": "1 — Górny lewy"
+                }
+              },
+              {
+                "id": "2",
+                "label": {
+                  "en": "2 — Top right",
+                  "pl": "2 — Górny prawy"
+                }
+              },
+              {
+                "id": "3",
+                "label": {
+                  "en": "3 — Middle left",
+                  "pl": "3 — Środkowy lewy"
+                }
+              },
+              {
+                "id": "4",
+                "label": {
+                  "en": "4 — Middle right",
+                  "pl": "4 — Środkowy prawy"
+                }
+              },
+              {
+                "id": "5",
+                "label": {
+                  "en": "5 — Bottom left",
+                  "pl": "5 — Dolny lewy"
+                }
+              },
+              {
+                "id": "6",
+                "label": {
+                  "en": "6 — Bottom right",
+                  "pl": "6 — Dolny prawy"
+                }
+              }
+            ]
+          }
+        ],
+        "tokens": [
+          {
+            "name": "button",
+            "type": "number",
+            "title": {
+              "en": "Button number",
+              "pl": "Numer przycisku"
+            }
+          }
+        ]
+      },
+      {
+        "id": "HmIP-WRC6-long-start",
+        "title": {
+          "en": "Long button press started",
+          "pl": "Rozpoczęcie długiego naciśnięcia przycisku"
+        },
+        "titleFormatted": {
+          "en": "Long button press started ([[button]])",
+          "pl": "Rozpoczęcie długiego naciśnięcia przycisku ([[button]])"
+        },
+        "hint": {
+          "en": "Live CCU-Jack events only. Long-start and release require matching device datapoints. Long events may repeat while held.",
+          "pl": "Tylko bieżące zdarzenia CCU-Jack. Rozpoczęcie i zwolnienie wymagają odpowiednich punktów danych urządzenia. Długie naciśnięcie może wysyłać wiele zdarzeń."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=HmIP-WRC6"
+          },
+          {
+            "name": "button",
+            "type": "dropdown",
+            "title": {
+              "en": "Button",
+              "pl": "Przycisk"
+            },
+            "values": [
+              {
+                "id": "1",
+                "label": {
+                  "en": "1 — Top left",
+                  "pl": "1 — Górny lewy"
+                }
+              },
+              {
+                "id": "2",
+                "label": {
+                  "en": "2 — Top right",
+                  "pl": "2 — Górny prawy"
+                }
+              },
+              {
+                "id": "3",
+                "label": {
+                  "en": "3 — Middle left",
+                  "pl": "3 — Środkowy lewy"
+                }
+              },
+              {
+                "id": "4",
+                "label": {
+                  "en": "4 — Middle right",
+                  "pl": "4 — Środkowy prawy"
+                }
+              },
+              {
+                "id": "5",
+                "label": {
+                  "en": "5 — Bottom left",
+                  "pl": "5 — Dolny lewy"
+                }
+              },
+              {
+                "id": "6",
+                "label": {
+                  "en": "6 — Bottom right",
+                  "pl": "6 — Dolny prawy"
+                }
+              }
+            ]
+          }
+        ],
+        "tokens": [
+          {
+            "name": "button",
+            "type": "number",
+            "title": {
+              "en": "Button number",
+              "pl": "Numer przycisku"
+            }
+          }
+        ]
+      },
+      {
+        "id": "HmIP-WRC6-long-release",
+        "title": {
+          "en": "Button was released after a long press",
+          "pl": "Zwolnienie przycisku po długim naciśnięciu"
+        },
+        "titleFormatted": {
+          "en": "Button was released after a long press ([[button]])",
+          "pl": "Zwolnienie przycisku po długim naciśnięciu ([[button]])"
+        },
+        "hint": {
+          "en": "Live CCU-Jack events only. Long-start and release require matching device datapoints. Long events may repeat while held.",
+          "pl": "Tylko bieżące zdarzenia CCU-Jack. Rozpoczęcie i zwolnienie wymagają odpowiednich punktów danych urządzenia. Długie naciśnięcie może wysyłać wiele zdarzeń."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=HmIP-WRC6"
+          },
+          {
+            "name": "button",
+            "type": "dropdown",
+            "title": {
+              "en": "Button",
+              "pl": "Przycisk"
+            },
+            "values": [
+              {
+                "id": "1",
+                "label": {
+                  "en": "1 — Top left",
+                  "pl": "1 — Górny lewy"
+                }
+              },
+              {
+                "id": "2",
+                "label": {
+                  "en": "2 — Top right",
+                  "pl": "2 — Górny prawy"
+                }
+              },
+              {
+                "id": "3",
+                "label": {
+                  "en": "3 — Middle left",
+                  "pl": "3 — Środkowy lewy"
+                }
+              },
+              {
+                "id": "4",
+                "label": {
+                  "en": "4 — Middle right",
+                  "pl": "4 — Środkowy prawy"
+                }
+              },
+              {
+                "id": "5",
+                "label": {
+                  "en": "5 — Bottom left",
+                  "pl": "5 — Dolny lewy"
+                }
+              },
+              {
+                "id": "6",
+                "label": {
+                  "en": "6 — Bottom right",
+                  "pl": "6 — Dolny prawy"
+                }
+              }
+            ]
+          }
+        ],
+        "tokens": [
+          {
+            "name": "button",
+            "type": "number",
+            "title": {
+              "en": "Button number",
+              "pl": "Numer przycisku"
+            }
+          }
+        ]
       }
     ],
     "conditions": [
@@ -940,6 +1276,74 @@
         ]
       },
       "id": "HmIP-SWDM-2"
+    },
+    {
+      "name": {
+        "en": "HmIP-WRC6",
+        "pl": "HmIP-WRC6"
+      },
+      "class": "button",
+      "capabilities": [
+        "measure_battery",
+        "alarm_battery",
+        "measure_voltage",
+        "measure_signal_strength"
+      ],
+      "energy": {
+        "batteries": [
+          "AAA",
+          "AAA"
+        ]
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/HmIP-WRC6/assets/images/small.png",
+        "large": "/drivers/HmIP-WRC6/assets/images/large.png"
+      },
+      "pair": [
+        {
+          "id": "connect",
+          "navigation": {
+            "next": "list_devices"
+          }
+        },
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "capabilitiesOptions": {
+        "measure_signal_strength": {
+          "title": {
+            "en": "Signal strength",
+            "pl": "Siła sygnału"
+          },
+          "units": {
+            "en": "dBm",
+            "pl": "dBm"
+          },
+          "decimals": 0
+        }
+      },
+      "uiComponents": {
+        "summary": [
+          "measure_battery",
+          "alarm_battery"
+        ]
+      },
+      "id": "HmIP-WRC6"
     }
   ],
   "capabilities": {

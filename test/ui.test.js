@@ -11,6 +11,7 @@ const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
 const ps = require('./fixtures/ps');
 const sci = require('./fixtures/sci');
+const wrc6 = require('./fixtures/wrc6');
 const { until } = require('./helpers');
 const locale = require('../locales/en.json');
 const discoveredCcu = {
@@ -279,7 +280,7 @@ test('settings render every datapoint safely, update from push events and keep s
   assert.equal(document.getElementById('empty').hidden, false);
 });
 
-for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2', 'HmIP-SCI']) {
+for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2', 'HmIP-SCI', 'HmIP-WRC6']) {
   test(`${model} pairing adds a connection then navigates to real device discovery`, async t => {
     const dom = new JSDOM(fs.readFileSync(`drivers/${model}/pair/connect.html`, 'utf8'), { runScripts: 'outside-only' });
     t.after(() => dom.window.close());
@@ -321,7 +322,7 @@ for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP
   });
 }
 
-for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2', 'HmIP-SCI']) {
+for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2', 'HmIP-SCI', 'HmIP-WRC6']) {
   test(`${model} pairing fills saved connection details on load and selection and reuses credentials without saving again`, async t => {
     const saved = [
       { id: 'saved-ccu', name: 'Saved CCU', ccuSerial: 'TESTCCU001', restUrl: 'https://saved.local:9443/jack',
@@ -541,7 +542,7 @@ test('settings discards discovery results after changing connections and support
   assert.equal(document.getElementById('ccuSerial').value, discoveredCcu.ccuSerial);
 });
 
-test('settings display all six models and contact transitions and update or remove each device independently', async t => {
+test('settings display all seven models and contact transitions and update or remove each device independently', async t => {
   const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
   t.after(() => dom.window.close());
   const events = new Map();
@@ -560,6 +561,9 @@ test('settings display all six models and contact transitions and update or remo
     { id: 'interface', model: 'HmIP-SCI', serial: sci.serial, name: 'Wired contact', available: true,
       capabilities: { alarm_contact: false, alarm_tamper: true },
       datapoints: sci.points.map(point => ({ ...point, pv: sci.values[point.topic], current: true })) },
+    { id: 'remote', model: 'HmIP-WRC6', serial: wrc6.serial, name: 'Wall remote', available: true,
+      capabilities: { measure_battery: 80, measure_voltage: 2.85, measure_signal_strength: -63 },
+      datapoints: wrc6.points.map(point => ({ ...point, pv: wrc6.values[point.topic], current: true })) },
   ];
   const homey = {
     __: translate, ready() {}, on: (name, callback) => events.set(name, callback),
@@ -569,7 +573,10 @@ test('settings display all six models and contact transitions and update or remo
   vm.runInContext(fs.readFileSync('settings/settings.js', 'utf8'), dom.getInternalVMContext());
   dom.window.onHomeyReady(homey);
   const { document } = dom.window;
-  await until(() => document.querySelectorAll('article').length === 6);
+  await until(() => document.querySelectorAll('article').length === 7);
+  assert.equal(document.querySelectorAll('[data-id="remote"] tbody tr').length, wrc6.points.length);
+  events.get('srh_removed')('remote');
+  assert.equal(document.querySelectorAll('article').length, 6);
   const contactInterface = document.querySelector('[data-id="interface"]');
   assert.equal(contactInterface.querySelectorAll('tbody tr').length, sci.points.length);
   assert.equal(contactInterface.querySelector('[data-capability="alarm_contact"] dd').textContent, 'Closed');
@@ -632,3 +639,30 @@ test('settings display all six models and contact transitions and update or remo
   events.get('srh_removed')('plug');
   assert.equal(document.getElementById('empty').hidden, false);
 });
+
+for (const language of ['en', 'pl']) {
+  test(`WRC6 settings show battery, voltage, signal and every button datapoint in ${language}`, async t => {
+    const device = { id: 'remote', model: 'HmIP-WRC6', name: 'Wall remote', serial: wrc6.serial, available: true,
+      capabilities: { measure_battery: 80, alarm_battery: false, measure_voltage: 2.85, measure_signal_strength: -63 },
+      datapoints: wrc6.points.map(point => ({ ...point, pv: wrc6.values[point.topic], current: true })) };
+    const { document, events } = await settingsPage(t, { devices: [device], language });
+    const reading = capability => document.querySelector(`[data-capability="${capability}"] dd`);
+    assert.equal(reading('measure_battery').textContent, '80 %');
+    assert.equal(reading('measure_voltage').textContent, '2.85 V');
+    assert.equal(reading('measure_signal_strength').textContent, '-63 dBm');
+    assert.equal(document.querySelectorAll('tbody tr').length, wrc6.points.length);
+    const updated = structuredClone(device);
+    updated.revision = 1;
+    updated.datapoints.find(point => point.channel === '6' && point.id === 'PRESS_SHORT').pv = { v: true, ts: 2000, s: 0 };
+    events.get('srh_device')(updated);
+    const row = [...document.querySelectorAll('tbody tr')].find(row => row.cells[0].textContent === '6/PRESS_SHORT');
+    assert.equal(row.cells[1].textContent, 'true');
+    assert.equal(reading('measure_battery').textContent, '80 %');
+    events.get('srh_device')({ ...updated, revision: 2, available: false, reason: 'device.bridge_offline',
+      capabilities: {}, datapoints: updated.datapoints.map(point => ({ ...point, current: false })) });
+    assert.equal(document.querySelectorAll('tbody tr.stale').length, wrc6.points.length);
+    assert.equal(reading('measure_voltage').textContent, '—');
+    events.get('srh_removed')('remote');
+    assert.equal(document.querySelectorAll('article').length, 0);
+  });
+}

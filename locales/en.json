@@ -46,7 +46,8 @@
     "switch_value": "The switch value must be on or off.",
     "switch_failed": "CCU-Jack rejected the switching command.",
     "switch_unavailable": "The plug is offline, unavailable or reconnecting. Try the action again when it is available.",
-    "switch_unconfirmed": "The relay did not confirm the requested state in time. Check the plug and any CCU channel links or programs."
+    "switch_unconfirmed": "The relay did not confirm the requested state in time. Check the plug and any CCU channel links or programs.",
+    "no_buttons": "The six button channels with short and long press events were not discovered. Remove and pair the device again."
   },
   "setup": {
     "title": "CCU-Jack connections",
@@ -120,6 +121,8 @@
     "battery_estimate": "Battery (estimated)",
     "switch_state": "Switch state",
     "device_temperature": "Device temperature",
-    "tamper": "Tamper alarm"
+    "tamper": "Tamper alarm",
+    "voltage": "Voltage",
+    "signal_strength": "Signal strength"
   }
 }
