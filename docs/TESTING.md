@@ -16,6 +16,11 @@ HTTP server, an MQTT test broker, a Homey SDK double and a browser DOM. Test ser
 usernames and passwords are synthetic. It does not access a physical CCU or Homey.
 The tests need permission to bind/connect to localhost.
 
+Model state suites live in `test/drivers/<model>/state.test.js`, mirroring the
+production driver folders. Homey lifecycle, transport and UI integration suites
+remain at the top level of `test/`; fixtures and helpers are shared there.
+`npm test` includes both the top-level and per-driver suites.
+
 Coverage includes discovery filtering and duplicate pairing, metadata-driven
 subscriptions, authentication errors, bounded HTTP operations, retained startup
 values, rapid state transitions, duplicate/stale/invalid messages, faults,

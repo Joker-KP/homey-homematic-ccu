@@ -1,6 +1,6 @@
 'use strict';
 
-const { DatapointState, rssi } = require('./datapoint-state');
+const { DatapointState, rssi } = require('../../lib/datapoint-state');
 
 const ILLUMINATION = {
   CURRENT_ILLUMINATION: 'current',

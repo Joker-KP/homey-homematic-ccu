@@ -2,7 +2,7 @@
 
 const Homey = require('homey');
 const pair = require('../../lib/ccu-jack/pair');
-const { ILLUMINATION } = require('../../lib/slo-state');
+const { ILLUMINATION } = require('./state');
 
 module.exports = class SloDriver extends Homey.Driver {
   async onInit() {

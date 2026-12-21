@@ -34,7 +34,7 @@ queued messages belonging to a replaced or deleted device connection.
 
 `lib/datapoint-state.js` validates process values, numeric timestamps, quality,
 Boolean and numeric types, and shares health, epoch and diagnostics handling.
-`lib/srh-state.js` validates the handle enum; `lib/slo-state.js` validates four
+`drivers/HmIP-SRH/state.js` validates the handle enum; `drivers/HmIP-SLO/state.js` validates four
 nonnegative finite illuminance readings, voltage and status enums. It tracks status per datapoint and rejects
 older reports within an epoch. Same-timestamp live transitions remain meaningful;
 MQTT duplicate packets and same-value reports do not invent changes. A delayed
@@ -77,7 +77,7 @@ Pairing uses `lib/ccu-jack/pair.js` with an explicit model filter and required
 measurement IDs, so drivers cannot pair each other's devices. All four have
 the same connection editor view. Connection checks count all supported models.
 
-`lib/stho-state.js` validates HmIP-STHO-A temperature (−20 to +55 °C), humidity
+`drivers/HmIP-STHO-A/state.js` validates HmIP-STHO-A temperature (−20 to +55 °C), humidity
 (0–99%) and optional voltage (0–5 V), with strict metadata types and per-channel
 status gating. Both climate readings and all discovered health datapoints must
 be valid for availability. An unusable reading clears only its own capability;
@@ -88,7 +88,7 @@ Homey's built-in capability Flow cards and adds no custom triggers. Repeated
 values skip capability writes; Homey controls built-in card behavior during
 initialization, retained updates and recovery.
 
-`lib/swdm-state.js` validates the magnetic contact's metadata-typed `STATE`:
+`drivers/HmIP-SWDM-2/state.js` validates the magnetic contact's metadata-typed `STATE`:
 Booleans are used directly; numeric ENUM/INTEGER 0 (closed) and 1 (open) become
 false/true. Other values and bad process quality clear `alarm_contact` to unknown.
 Contact state and discovered health points are required for availability. Two AAA

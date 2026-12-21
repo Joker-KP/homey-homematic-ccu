@@ -1,6 +1,6 @@
 'use strict';
 
-const { DatapointState, validPV, rssi } = require('./datapoint-state');
+const { DatapointState, validPV, rssi } = require('../../lib/datapoint-state');
 
 class SrhState extends DatapointState {
   constructor(points) {

@@ -2,8 +2,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { SthoState, MEASUREMENTS } = require('../lib/stho-state');
-const { points, values, topic } = require('./fixtures/stho');
+const { SthoState, MEASUREMENTS } = require('../../../drivers/HmIP-STHO-A/state');
+const { points, values, topic } = require('../../fixtures/stho');
 
 function initialized(metadata = points) {
   const state = new SthoState(metadata);

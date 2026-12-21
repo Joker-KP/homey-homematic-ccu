@@ -1,7 +1,7 @@
 'use strict';
 
 const JackDevice = require('../../lib/ccu-jack/device');
-const { SloState } = require('../../lib/slo-state');
+const { SloState } = require('./state');
 
 const MODEL = {
   id: 'HmIP-SLO', State: SloState, noStateError: 'errors.no_illumination',

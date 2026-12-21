@@ -24,11 +24,12 @@ requested. README.md and docs/ARCHITECTURE.md describe current behavior.
 - `lib/driver.js`, `lib/device.js`: unused legacy placeholder classes.
 - `lib/ccu-jack/`: configuration, VEAP requests, shared MQTT connections.
 - `lib/datapoint-state.js`: shared process-value validation, health and diagnostics.
-- `lib/{srh,slo,stho,swdm}-state.js`: validated model state and conversions.
+- `drivers/<model>/state.js`: validated model state and conversions.
 - `lib/ccu-jack/{device,pair}.js`: shared device lifecycle and pairing handlers.
 - `app.js`, `api.js`: connection ownership and authenticated settings API.
 - `settings/`: connection editor and realtime datapoint view.
 - `test/`: synthetic protocol fixtures, Homey doubles, broker and UI tests.
+- `test/drivers/<model>/state.test.js`: model state suites, mirroring driver folders.
 - `locales/`: English and Polish messages; keep keys aligned.
 - `assets/` and `drivers/*/assets/`: existing reference graphics.
 - `reference/`: supplied original project, read for context and leave unchanged.

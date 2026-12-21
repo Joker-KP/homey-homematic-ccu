@@ -2,8 +2,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { SloState, ILLUMINATION } = require('../lib/slo-state');
-const { points, values, topic } = require('./fixtures/slo');
+const { SloState, ILLUMINATION } = require('../../../drivers/HmIP-SLO/state');
+const { points, values, topic } = require('../../fixtures/slo');
 
 function initialized(metadata = points) {
   const state = new SloState(metadata);

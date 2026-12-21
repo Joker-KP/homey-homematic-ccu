@@ -265,12 +265,13 @@ app.js / api.js       Shared connection ownership and authenticated app API
 assets/               Reused app icon and store images
 lib/ccu-jack/         Configuration, bounded VEAP requests and MQTT lifecycle
 lib/datapoint-state.js Shared process-value validation and health
-lib/{srh,slo,stho,swdm}-state.js Model-specific validated capability conversion
+drivers/<model>/state.js Model-specific validated capability conversion
 lib/ccu-jack/{device,pair}.js Shared device lifecycle and pairing handlers
 drivers/HmIP-*/       Pairing UI and model capability/Flow contracts
 settings/             Connection editor and live datapoint viewer
 locales/              English and Polish application messages
 test/                 Protocol, device, Flow and UI fixtures/tests
+test/drivers/<model>/ Model-specific state tests, mirroring driver folders
 docs/                 Architecture and verification notes
 reference/            Supplied original project, unchanged and excluded
 ```

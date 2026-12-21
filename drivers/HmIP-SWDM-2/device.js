@@ -1,7 +1,7 @@
 'use strict';
 
 const JackDevice = require('../../lib/ccu-jack/device');
-const { SwdmState } = require('../../lib/swdm-state');
+const { SwdmState } = require('./state');
 
 const MODEL = {
   id: 'HmIP-SWDM-2', State: SwdmState, noStateError: 'errors.no_contact',

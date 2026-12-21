@@ -1,7 +1,7 @@
 'use strict';
 
 const JackDevice = require('../../lib/ccu-jack/device');
-const { SrhState } = require('../../lib/srh-state');
+const { SrhState } = require('./state');
 
 const MODEL = {
   id: 'HmIP-SRH', State: SrhState, noStateError: 'errors.no_state',

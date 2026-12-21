@@ -6,7 +6,7 @@
     "not_implemented": "Komunikacja przez CCU-Jack dla tego modelu nie jest jeszcze dostępna.",
     "connecting": "Łączenie z CCU-Jack…",
     "bridge_offline": "CCU-Jack jest niedostępny lub trwa synchronizacja.",
-    "unreachable": "CCU zgłasza brak łączności z czujnikiem.",
+    "unreachable": "Zbyt daleko od bazy lub bez zasilania",
     "fault": "Czujnik zgłasza błąd. Kod błędu: __code__",
     "state_missing": "Oczekiwanie na poprawne dane o stanie i dostępności czujnika.",
     "update_failed": "Homey nie zastosował danych czujnika. Oczekiwanie na kolejne zgłoszenie."

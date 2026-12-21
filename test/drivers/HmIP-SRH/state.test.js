@@ -2,8 +2,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { SrhState, validPV, rssi } = require('../lib/srh-state');
-const { points, values, topic } = require('./fixtures/srh');
+const { SrhState, validPV, rssi } = require('../../../drivers/HmIP-SRH/state');
+const { points, values, topic } = require('../../fixtures/srh');
 
 function initialized() {
   const state = new SrhState(points);

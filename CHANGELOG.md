@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.0 — 2026-12-21
+
+- Move model-specific state validation and conversion into each driver's state.js;
+  keep shared datapoint validation and transport in lib.
+- Mirror model state tests under test/drivers/<model>/ and include them in npm test.
+- Restore the previous unreachable-device messages in English and Polish.
+
 - Implement HmIP-SWDM-2 pairing, contact state, two-AAA battery estimate,
   voltage, low-battery alarm, signal and optional tamper through CCU-Jack.
 - Add Contact state changed with a Boolean Open tag, preserving every received

@@ -2,8 +2,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { SwdmState } = require('../lib/swdm-state');
-const { points, values, topic } = require('./fixtures/swdm');
+const { SwdmState } = require('../../../drivers/HmIP-SWDM-2/state');
+const { points, values, topic } = require('../../fixtures/swdm');
 
 function initialized(metadata = points) {
   const state = new SwdmState(metadata);

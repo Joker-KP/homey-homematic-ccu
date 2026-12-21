@@ -367,7 +367,7 @@ test('SLO MQTT updates all four capabilities before their Flow cards; duplicates
   assert.equal(device.getCapabilityValue('measure_battery'), 80);
   assert.equal(device.describe().model, 'HmIP-SLO');
   assert.equal(device.describe().datapoints.length, slo.points.length);
-  for (const [id, metric] of Object.entries(require('../lib/slo-state').ILLUMINATION)) {
+  for (const [id, metric] of Object.entries(require('../drivers/HmIP-SLO/state').ILLUMINATION)) {
     await env.publish(slo.topic(id), { v: 300.5, ts: 2000, s: 0 });
     await until(() => env.triggers.some(trigger => trigger.id === `HmIP-SLO-${metric}-changed`));
     await env.publish(slo.topic(id), { v: 300.5, ts: 2001, s: 0 });
