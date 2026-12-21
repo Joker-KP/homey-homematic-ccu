@@ -18,7 +18,9 @@
     "1": "Uchylone",
     "2": "Otwarte",
     "on": "Włączone",
-    "off": "Wyłączone"
+    "off": "Wyłączone",
+    "alarm": "Alarm",
+    "no_alarm": "Brak alarmu"
   },
   "errors": {
     "config": "Podaj poprawne adresy REST i MQTT bez danych logowania w adresie. Użyj osobnych pól nazwy użytkownika i hasła.",
@@ -117,6 +119,7 @@
     "illumination_highest": "Najwyższe natężenie oświetlenia",
     "battery_estimate": "Bateria (szacunkowo)",
     "switch_state": "Stan przełącznika",
-    "device_temperature": "Temperatura urządzenia"
+    "device_temperature": "Temperatura urządzenia",
+    "tamper": "Alarm sabotażowy"
   }
 }

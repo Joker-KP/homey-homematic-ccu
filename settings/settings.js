@@ -29,6 +29,7 @@ function onHomeyReady(Homey) {
     ],
     'HmIP-STHO-A': [['measure_temperature', 'temperature', '°C'], ['measure_humidity', 'humidity', '%']],
     'HmIP-SWDM-2': [['alarm_contact', 'contact', 'contact']],
+    'HmIP-SCI': [['alarm_contact', 'contact', 'contact'], ['alarm_tamper', 'tamper', 'alarm']],
     'HmIP-PS-2': [['onoff', 'switch_state', 'switch'], ['measure_temperature', 'device_temperature', '°C']],
   };
 
@@ -193,7 +194,8 @@ function onHomeyReady(Homey) {
       if (unit === 'handle' && ['0', '1', '2'].includes(value)) text = Homey.__(`states.${value}`);
       else if (unit === 'contact' && typeof value === 'boolean') text = Homey.__(`states.${value ? '2' : '0'}`);
       else if (unit === 'switch' && typeof value === 'boolean') text = Homey.__(`states.${value ? 'on' : 'off'}`);
-      else if (!['handle', 'contact', 'switch'].includes(unit) && typeof value === 'number'
+      else if (unit === 'alarm' && typeof value === 'boolean') text = Homey.__(`states.${value ? 'alarm' : 'no_alarm'}`);
+      else if (!['handle', 'contact', 'switch', 'alarm'].includes(unit) && typeof value === 'number'
         && Number.isFinite(value)) text = `${value.toLocaleString()} ${unit}`;
       const item = document.createElement('div');
       item.dataset.capability = capability;

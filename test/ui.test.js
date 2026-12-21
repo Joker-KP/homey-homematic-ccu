@@ -10,6 +10,7 @@ const slo = require('./fixtures/slo');
 const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
 const ps = require('./fixtures/ps');
+const sci = require('./fixtures/sci');
 const { until } = require('./helpers');
 const locale = require('../locales/en.json');
 const discoveredCcu = {
@@ -155,6 +156,31 @@ test('sensor summaries use validated capabilities, preserve zero/false and keep 
 });
 
 for (const language of ['en', 'pl']) {
+  test(`SCI settings show validated contact and tamper alarms and every datapoint in ${language}`, async t => {
+    const device = { id: 'interface', model: 'HmIP-SCI', name: 'Wired contact', serial: sci.serial, available: true,
+      capabilities: { alarm_contact: false, alarm_tamper: false, measure_battery: 0 },
+      datapoints: sci.points.map(point => ({ ...point, pv: sci.values[point.topic], current: true })) };
+    const { document, events } = await settingsPage(t, { devices: [device], language });
+    const messages = require(`../locales/${language}.json`);
+    const reading = capability => document.querySelector(`[data-capability="${capability}"] dd`);
+    assert.equal(reading('alarm_contact').textContent, messages.states['0']);
+    assert.equal(reading('alarm_tamper').textContent, messages.states.no_alarm);
+    assert.equal(reading('measure_battery').textContent, '0 %');
+    assert.equal(document.querySelectorAll('tbody tr').length, sci.points.length);
+    assert.match(document.querySelector('tbody').textContent, /SABOTAGE/);
+    assert.match(document.querySelector('tbody').textContent, /INSTALL_TEST/);
+    events.get('srh_device')({ ...device, revision: 1,
+      capabilities: { alarm_contact: true, alarm_tamper: true, measure_battery: 80 } });
+    assert.equal(reading('alarm_contact').textContent, messages.states['2']);
+    assert.equal(reading('alarm_tamper').textContent, messages.states.alarm);
+    events.get('srh_device')({ ...device, revision: 2, available: false, reason: 'device.bridge_offline',
+      capabilities: {}, datapoints: device.datapoints.map(point => ({ ...point, current: false })) });
+    for (const capability of ['alarm_contact', 'alarm_tamper', 'measure_battery']) {
+      assert.equal(reading(capability).textContent, '—');
+    }
+    assert.equal(document.querySelectorAll('tbody tr.stale').length, sci.points.length);
+  });
+
   test(`PS-2 settings show live relay feedback, device temperature and every datapoint without a battery in ${language}`, async t => {
     const device = { id: 'plug', model: 'HmIP-PS-2', name: 'Plug', serial: ps.serial, available: true,
       capabilities: { onoff: false, measure_temperature: 0 },
@@ -253,7 +279,7 @@ test('settings render every datapoint safely, update from push events and keep s
   assert.equal(document.getElementById('empty').hidden, false);
 });
 
-for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2']) {
+for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2', 'HmIP-SCI']) {
   test(`${model} pairing adds a connection then navigates to real device discovery`, async t => {
     const dom = new JSDOM(fs.readFileSync(`drivers/${model}/pair/connect.html`, 'utf8'), { runScripts: 'outside-only' });
     t.after(() => dom.window.close());
@@ -295,7 +321,7 @@ for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP
   });
 }
 
-for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2']) {
+for (const model of ['HmIP-SRH', 'HmIP-SLO', 'HmIP-STHO-A', 'HmIP-SWDM-2', 'HmIP-PS-2', 'HmIP-SCI']) {
   test(`${model} pairing fills saved connection details on load and selection and reuses credentials without saving again`, async t => {
     const saved = [
       { id: 'saved-ccu', name: 'Saved CCU', ccuSerial: 'TESTCCU001', restUrl: 'https://saved.local:9443/jack',
@@ -515,7 +541,7 @@ test('settings discards discovery results after changing connections and support
   assert.equal(document.getElementById('ccuSerial').value, discoveredCcu.ccuSerial);
 });
 
-test('settings display all five models and contact transitions and update or remove each device independently', async t => {
+test('settings display all six models and contact transitions and update or remove each device independently', async t => {
   const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), { runScripts: 'outside-only' });
   t.after(() => dom.window.close());
   const events = new Map();
@@ -531,6 +557,9 @@ test('settings display all five models and contact transitions and update or rem
     { id: 'plug', model: 'HmIP-PS-2', serial: ps.serial, name: 'Plug', available: true,
       capabilities: { onoff: false, measure_temperature: 27.5 },
       datapoints: ps.points.map(point => ({ ...point, pv: ps.values[point.topic], current: true })) },
+    { id: 'interface', model: 'HmIP-SCI', serial: sci.serial, name: 'Wired contact', available: true,
+      capabilities: { alarm_contact: false, alarm_tamper: true },
+      datapoints: sci.points.map(point => ({ ...point, pv: sci.values[point.topic], current: true })) },
   ];
   const homey = {
     __: translate, ready() {}, on: (name, callback) => events.set(name, callback),
@@ -540,7 +569,13 @@ test('settings display all five models and contact transitions and update or rem
   vm.runInContext(fs.readFileSync('settings/settings.js', 'utf8'), dom.getInternalVMContext());
   dom.window.onHomeyReady(homey);
   const { document } = dom.window;
-  await until(() => document.querySelectorAll('article').length === 5);
+  await until(() => document.querySelectorAll('article').length === 6);
+  const contactInterface = document.querySelector('[data-id="interface"]');
+  assert.equal(contactInterface.querySelectorAll('tbody tr').length, sci.points.length);
+  assert.equal(contactInterface.querySelector('[data-capability="alarm_contact"] dd').textContent, 'Closed');
+  assert.equal(contactInterface.querySelector('[data-capability="alarm_tamper"] dd').textContent, 'Alarm');
+  events.get('srh_removed')('interface');
+  assert.equal(document.querySelectorAll('article').length, 5);
   const contact = document.querySelector('[data-id="contact"]');
   assert.equal(contact.querySelectorAll('tbody tr').length, swdm.points.length);
   const changedContact = structuredClone(devices[3]);

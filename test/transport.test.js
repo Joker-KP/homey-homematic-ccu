@@ -14,6 +14,7 @@ const slo = require('./fixtures/slo');
 const stho = require('./fixtures/stho');
 const swdm = require('./fixtures/swdm');
 const ps = require('./fixtures/ps');
+const sci = require('./fixtures/sci');
 
 test('discover supported models, filter each driver, derive topics and read a bounded snapshot', async t => {
   const { config, requests } = await fixtures(t);
@@ -25,12 +26,15 @@ test('discover supported models, filter each driver, derive topics and read a bo
     { serial: stho.serial, name: 'Test outdoor sensor' },
     { serial: swdm.serial, name: 'Test magnetic contact' },
     { serial: ps.serial, name: 'Test plug' },
+    { serial: sci.serial, name: 'Test contact interface' },
   ]);
   assert.deepEqual(await client.discover('HmIP-SRH'), [{ serial, name: 'Test window' }]);
   assert.deepEqual(await client.discover('HmIP-SLO'), [{ serial: slo.serial, name: 'Test light sensor' }]);
   assert.deepEqual(await client.discover('HmIP-STHO-A'), [{ serial: stho.serial, name: 'Test outdoor sensor' }]);
   assert.deepEqual(await client.discover('HmIP-SWDM-2'), [{ serial: swdm.serial, name: 'Test magnetic contact' }]);
   assert.deepEqual(await client.discover('HmIP-PS-2'), [{ serial: ps.serial, name: 'Test plug' }]);
+  assert.deepEqual(await client.discover('HmIP-SCI'), [{ serial: sci.serial, name: 'Test contact interface' }]);
+  assert.deepEqual(await client.datapoints(sci.serial), sci.points);
   assert.deepEqual(await client.datapoints(ps.serial), ps.points);
   assert.deepEqual(await client.datapoints(swdm.serial), swdm.points);
   assert.deepEqual(await client.datapoints(stho.serial), stho.points);

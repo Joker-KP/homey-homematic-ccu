@@ -20,7 +20,9 @@ voltage, signal strength and a complete datapoint view.
 signal strength, a complete datapoint view and a contact-change Flow card.
 **HmIP-PS-2 is implemented:** discovery, pairing, on/off control and relay feedback,
 signal strength, device temperature, overheating alarm and a complete datapoint view.
-All five models use the same saved CCU-Jack connections.
+**HmIP-SCI is implemented:** discovery, pairing, contact state, tamper alarm,
+battery, voltage, low-battery alarm, signal, diagnostics and a contact-change Flow.
+All six models use the same saved CCU-Jack connections.
 
 CCUs may report an HmIP-PS-2 as **HmIP-PS-2 9YM**. Both device types are
 discovered by the **HmIP-PS-2** driver and share the same capabilities and control.
@@ -41,7 +43,7 @@ a successful device transmission to clear normally.
 
 1. Install CCU-Jack on the CCU3 and pair the device with the CCU as usual.
 2. In Homey, choose **Add Device → HomeMatic CCU → HmIP-SRH**, **HmIP-SLO**,
-   **HmIP-STHO-A**, **HmIP-SWDM-2** or **HmIP-PS-2**.
+   **HmIP-STHO-A**, **HmIP-SWDM-2**, **HmIP-PS-2** or **HmIP-SCI**.
 3. Select a saved connection to display its saved settings read-only. Its stored
    password is reused automatically; choose **Discover devices** without re-entering
    connection details. Edit saved connections in the app settings.
@@ -192,6 +194,28 @@ actual sensor/firmware, including any configured transmission delay or debounce.
 The app cannot reconstruct pulses that the sensor or CCU does not report, or
 recover a history of transitions during an outage from the retained final value.
 
+The HmIP-SCI contact interface exposes these read-only values:
+
+| CCU datapoint | Homey capability |
+| --- | --- |
+| `STATE` | `alarm_contact`: true = open, false = closed |
+| `SABOTAGE` | `alarm_tamper`: true = tamper detected |
+| `OPERATING_VOLTAGE` | `measure_voltage` and estimated `measure_battery` |
+| `LOW_BAT` | `alarm_battery`; constrains the battery estimate |
+| `RSSI_DEVICE` | `measure_signal_strength` in dBm |
+
+SCI connects a conventional wired contact, such as a magnetic contact or glass-break
+detector, to the CCU. It uses two **AAA** cells and the same **2.4–3.0 V** battery
+estimate, strict metadata-typed contact validation and ordered live-edge handling
+described above for SWDM-2. Channels come from CCU-Jack metadata. Numeric `STATE`
+0 means closed and 1 means open; Boolean metadata uses false/true directly.
+`SABOTAGE` accepts only Booleans. Missing, invalid or bad-quality tamper reports
+leave that alarm unknown; tamper is independent of device reachability and does
+not block contact updates. Contact and discovered health datapoints determine
+availability. Settings show validated contact, tamper and battery values plus
+every discovered datapoint. Configure contact polarity, transmission delay and
+filtering on the CCU; the app reports the received state without inferring toggles.
+
 The HmIP-PS-2 pluggable switch exposes:
 
 | CCU datapoint | Homey capability |
@@ -288,14 +312,16 @@ signal capability cards and tags. It adds no custom Flow cards; built-in card
 initialization and recovery behavior remains controlled by Homey. Repeated
 same-value reports do not cause repeated capability writes.
 
-HmIP-SWDM-2 adds **Contact state changed** (`HmIP-SWDM-2-changed`) with a Boolean
+HmIP-SWDM-2 and HmIP-SCI each add **Contact state changed**
+(`HmIP-SWDM-2-changed` / `HmIP-SCI-changed`) with a Boolean
 **Open** tag (`state`): true means opened, false means closed. Use this trigger
 when both edges of short contact pulses matter. It fires after the corresponding
 capability update, once per validated live transition while available, including
 closing transitions. Startup, retained reports, REST snapshots, recovery from
 invalid state and unchanged reports establish state without this custom trigger.
 Homey's standard contact, battery, voltage and signal cards/tags remain
-available; their initialization and trigger behavior is controlled by Homey.
+available; SCI also exposes Homey's standard tamper-alarm cards. Their
+initialization and trigger behavior is controlled by Homey.
 
 HmIP-PS-2 uses Homey's standard `onoff` action, condition and change cards, plus
 temperature, signal and heat-alarm cards. It adds no custom Flow cards. MQTT state

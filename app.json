@@ -119,6 +119,30 @@
         ]
       },
       {
+        "id": "HmIP-SCI-changed",
+        "title": {
+          "en": "Contact state changed",
+          "pl": "Zmiana stanu styku"
+        },
+        "tokens": [
+          {
+            "name": "state",
+            "type": "boolean",
+            "title": {
+              "en": "Open",
+              "pl": "Otwarte"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=HmIP-SCI"
+          }
+        ]
+      },
+      {
         "id": "HmIP-SLO-current-changed",
         "title": {
           "en": "Current illuminance changed",
@@ -519,6 +543,76 @@
         ]
       },
       "id": "HmIP-PS-2"
+    },
+    {
+      "name": {
+        "en": "HmIP-SCI",
+        "pl": "HmIP-SCI"
+      },
+      "class": "sensor",
+      "capabilities": [
+        "measure_battery",
+        "alarm_contact",
+        "measure_signal_strength",
+        "alarm_battery",
+        "measure_voltage",
+        "alarm_tamper"
+      ],
+      "energy": {
+        "batteries": [
+          "AAA",
+          "AAA"
+        ]
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/HmIP-SCI/assets/images/small.png",
+        "large": "/drivers/HmIP-SCI/assets/images/large.png"
+      },
+      "pair": [
+        {
+          "id": "connect",
+          "navigation": {
+            "next": "list_devices"
+          }
+        },
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "capabilitiesOptions": {
+        "measure_signal_strength": {
+          "title": {
+            "en": "Signal strength",
+            "pl": "Siła sygnału"
+          },
+          "units": {
+            "en": "dBm",
+            "pl": "dBm"
+          },
+          "decimals": 0
+        }
+      },
+      "uiComponents": {
+        "summary": [
+          "alarm_contact",
+          "measure_battery"
+        ]
+      },
+      "id": "HmIP-SCI"
     },
     {
       "name": {

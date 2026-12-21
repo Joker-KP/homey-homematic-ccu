@@ -27,7 +27,7 @@ production driver folders. Homey lifecycle, transport and UI integration suites
 remain at the top level of `test/`; fixtures and helpers are shared there.
 `npm test` includes both the top-level and per-driver suites.
 
-All four battery-device fixtures include INSTALL_TEST marked read/write/event.
+All five battery-device fixtures include INSTALL_TEST marked read/write/event.
 Pairing/reconnect regressions verify it stays out of REST readPaths, remains in
 MQTT subscriptions and diagnostics, receives true/false live reports, and becomes
 stale after reconnect without retained data. Real UNREACH still blocks availability
@@ -53,8 +53,13 @@ behind a blocked capability write, a blocked/rejected Flow trigger, a delayed RE
 snapshot, retained values, outages, connection edits and deletion during queued
 updates. Capability writes and custom Flow tags must preserve every opening and
 closing edge in order. Transport tests distinguish first-seen DUP packets from
-replays and check packet-ID reuse and reconnect resets. All five models share one
+replays and check packet-ID reuse and reconnect resets. All six models share one
 client in integration tests.
+SCI repeats the contact burst/lifecycle regressions and additionally checks strict
+Boolean tamper validation, independent alarm updates, unknown/quality handling,
+unsupported contact metadata at pairing, arbitrary channels and English/Polish
+contact/tamper summaries. Its INSTALL_TEST is an intentionally synthetic optional
+action used to verify snapshot exclusion if a device exposes it.
 PS-2 tests distinguish relay feedback from all virtual channels, require writable
 Boolean metadata and verify native state, optional temperature/overheat readings,
 invalid quality and health gating. Real HTTP/MQTT tests verify true/false commands,
@@ -65,9 +70,9 @@ The standard plug fixture reports `HmIP-PS-2 9YM`. Discovery tests include canon
 and suffixed PS-2 types and exclude similar unsupported model names. A multi-plug
 test pairs both types on one connection, checks the settings API, skips existing
 pairings and verifies that switching one suffixed plug leaves the others unchanged.
-DOM tests cover pairing for all five models and independent realtime
+DOM tests cover pairing for all six models and independent realtime
 updates/removal in a mixed-model settings view.
-Saved-connection pairing tests cover all five models: initial and changed selections
+Saved-connection pairing tests cover all six models: initial and changed selections
 populate URLs, username and CA without returning the password; Continue reuses the
 saved ID and server-side credentials without saving or scanning again. Switching
 to a new connection clears previous fields/passwords and restores editing. Pending
@@ -75,7 +80,7 @@ discovery replies cannot overwrite a subsequently selected saved connection.
 They also check connections-first tab order, keyboard navigation, restoring the
 last tab, the empty-state shortcut, preserving unsaved credentials across tabs,
 push updates in hidden panels, and retaining expanded datapoints and focus during
-updates. Summary tests cover all five models, validated rather than raw readings,
+updates. Summary tests cover all six models, validated rather than raw readings,
 zero/false/negative values, unknown values and stale diagnostics in English/Polish.
 Model integration fixtures check that diagnostics carry validated capabilities.
 
@@ -104,7 +109,8 @@ been performed in this workspace.
    the app during a scan releases its socket. No real-network discovery or address
    recovery has been hardware-verified in this workspace.
 2. Check authentication and certificate trust, then discover and pair at least
-   two HmIP-SRH sensors, one HmIP-SLO, one HmIP-STHO-A, one HmIP-SWDM-2 and one HmIP-PS-2.
+   two HmIP-SRH sensors, one HmIP-SLO, one HmIP-STHO-A, one HmIP-SWDM-2,
+   one HmIP-PS-2 and one HmIP-SCI.
    Confirm each driver excludes other model types, incomplete metadata and existing pairings.
 3. Compare native values and every datapoint row with the CCU-Jack navigator.
    Confirm the actual channel mapping, handle enum, all four illuminance values,
@@ -120,12 +126,15 @@ been performed in this workspace.
    Check Homey's built-in comparison cards and null/unknown rendering separately.
    For STHO-A, check the standard temperature/humidity change cards, numeric tags
    and comparisons, including Homey's initialization/recovery behavior.
-5. On SWDM-2, open → close → open repeatedly, including the shortest practical
+5. On SWDM-2 and SCI, open → close → open repeatedly, including the shortest practical
    pulses. Capture actual CCU-Jack MQTT reports and compare each received edge
    against native contact writes and the custom Contact state changed Flow tags.
    Verify both true and false events, same-timestamp edges and repeated reports.
    Inspect sensor/CCU transmission delay/debounce settings if physical edges do not
    reach the broker. The app cannot recover transitions missing upstream.
+   For SCI, compare the wired contact's configured polarity with CCU `STATE`,
+   open/close the case and confirm the independent `SABOTAGE`/tamper alarm,
+   including Homey's standard alarm cards and the English/Polish settings summary.
 6. On PS-2, verify relay feedback (normally channel 2) and writable virtual STATE
    (normally channel 3) against the navigator. Use the tile, Turn on, Turn off and
    Toggle actions and compare physical relay state, MQTT reports and action results.

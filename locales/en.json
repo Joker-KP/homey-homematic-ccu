@@ -18,7 +18,9 @@
     "1": "Tilted",
     "2": "Open",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "alarm": "Alarm",
+    "no_alarm": "No alarm"
   },
   "errors": {
     "config": "Enter valid REST and MQTT URLs without embedded credentials. Use the separate username and password fields.",
@@ -117,6 +119,7 @@
     "illumination_highest": "Highest illuminance",
     "battery_estimate": "Battery (estimated)",
     "switch_state": "Switch state",
-    "device_temperature": "Device temperature"
+    "device_temperature": "Device temperature",
+    "tamper": "Tamper alarm"
   }
 }

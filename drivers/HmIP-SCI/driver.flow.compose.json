@@ -1,0 +1,21 @@
+{
+  "triggers": [
+    {
+      "id": "HmIP-SCI-changed",
+      "title": {
+        "en": "Contact state changed",
+        "pl": "Zmiana stanu styku"
+      },
+      "tokens": [
+        {
+          "name": "state",
+          "type": "boolean",
+          "title": {
+            "en": "Open",
+            "pl": "Otwarte"
+          }
+        }
+      ]
+    }
+  ]
+}

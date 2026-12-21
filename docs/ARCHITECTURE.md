@@ -1,11 +1,11 @@
 # CCU-Jack integration
 
-All five drivers, HmIP-SRH, HmIP-SLO, HmIP-STHO-A, HmIP-SWDM-2 and HmIP-PS-2, are implemented.
+All six drivers, HmIP-SRH, HmIP-SLO, HmIP-STHO-A, HmIP-SWDM-2, HmIP-PS-2 and HmIP-SCI, are implemented.
 
 ## Data path
 
 ```text
-HmIP-SRH/SLO/STHO-A/SWDM-2/PS-2 -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
+HmIP-SRH/SLO/STHO-A/SWDM-2/PS-2/SCI -> CCU3 -> CCU-Jack MQTT -> one connection per saved CCU
                                                    -> per-device update queue
                                                    -> native capabilities -> custom Flows
                                                    -> live app settings value table
@@ -16,7 +16,7 @@ CCU relay feedback -> MQTT -> native onoff -> action confirmation
 ```
 
 `lib/ccu-jack/veap.js` uses CCU-Jack 2.4+'s `~query` service to find inventory
-and datapoint metadata for all five supported models. Discovered
+and datapoint metadata for all six supported models. Discovered
 `mqttStatusTopic` values determine subscriptions; channel numbers are not assumed. Pairing stores metadata and a
 stable saved-connection ID plus sensor serial, without credentials.
 
@@ -65,7 +65,7 @@ later live transition while the device is available can trigger a custom card. S
 On reconnect, old capabilities remain last-known values until fresh initialization;
 the diagnostics page marks stale rows. No missed transitions are synthesized.
 
-`lib/ccu-jack/device.js` shares the lifecycle for all five models and serializes
+`lib/ccu-jack/device.js` shares the lifecycle for all six models and serializes
 capability writes, availability changes and Flow triggers. Custom triggers see the updated state and availability. Standard capability cards
 are controlled by Homey and have Homey's own initialization semantics.
 
@@ -80,7 +80,7 @@ status message as well.
 ## UI and configuration
 
 `lib/ccu-jack/discovery.js` provides one shared, user-initiated eQ-3 UDP scan for
-all five pairing screens and the authenticated `POST /discovery` settings API.
+all six pairing screens and the authenticated `POST /discovery` settings API.
 The five-second operation binds an ephemeral IPv4 port, broadcasts a numeric-byte
 probe to UDP 43439, validates reply headers, CCU3 types, serials and source addresses,
 and deduplicates serial/address pairs. Responses are limited to 1024 bytes and
@@ -118,7 +118,7 @@ are calculated locally. App settings show every discovered status
 datapoint, including `RSSI_PEER` for reference. Device initialization removes the former
 `measure_signal_strength.ccu` capability from existing paired sensors.
 Pairing uses `lib/ccu-jack/pair.js` with an explicit model filter and required
-measurement IDs, so drivers cannot pair each other's devices. All five have
+measurement IDs, so drivers cannot pair each other's devices. All six have
 the same connection editor view. Connection checks count all supported models.
 
 Pairing receives saved connection details through the password-redacted connection
@@ -141,7 +141,8 @@ Homey's built-in capability Flow cards and adds no custom triggers. Repeated
 values skip capability writes; Homey controls built-in card behavior during
 initialization, retained updates and recovery.
 
-`drivers/HmIP-SWDM-2/state.js` validates the magnetic contact's metadata-typed `STATE`:
+`lib/contact-state.js`, shared by `drivers/HmIP-SWDM-2/state.js` and
+`drivers/HmIP-SCI/state.js`, validates each contact's metadata-typed `STATE`:
 Booleans are used directly; numeric ENUM/INTEGER 0 (closed) and 1 (open) become
 false/true. Other values and bad process quality clear `alarm_contact` to unknown.
 Contact state and discovered health points are required for availability. Two AAA
@@ -150,6 +151,15 @@ voltage status gates the matching channel. SWDM-2 does not publish `SABOTAGE` an
 has no tamper capability; its device initialization removes `alarm_tamper` from
 already paired devices.
 Every discovered datapoint remains visible in diagnostics.
+
+`drivers/HmIP-SCI/state.js` also validates `SABOTAGE` as a Boolean and exposes
+`alarm_tamper` independently of contact and health. Missing, invalid and bad-quality
+tamper values remain unknown; they do not block availability or contact transitions.
+SCI uses two AAA cells, the same battery/voltage/RSSI conversions as SWDM-2, and
+metadata-driven channel selection. Pairing requires usable BOOL/ENUM/INTEGER
+contact metadata and stores the usual connection-ID/serial identity. The same
+connection editor, initialization, MQTT lifecycle and full datapoint diagnostics
+serve SCI. The settings summary displays contact, tamper and estimated battery.
 
 Live contact reports are never debounced, batched, sorted or collapsed into a final
 value. The shared per-device promise queue validates and applies each report,
@@ -172,7 +182,7 @@ any transmission delay/debounce need verification on actual hardware.
 
 The browser gets one snapshot via the authenticated app API and subsequent values
 through Homey realtime events, without polling. The legacy `srh_device` and
-`srh_removed` event names serve all five models; diagnostics include the model ID
+`srh_removed` event names serve all six models; diagnostics include the model ID
 and capabilities computed by the model's validated state. Compact sensor cards
 use those capabilities rather than converting raw process values in the browser,
 so quality/status gating also applies to the summary. Values/names are rendered
@@ -254,12 +264,16 @@ while available trigger these cards; initial values, retained reports, snapshots
 status recovery and duplicates do not. Standard capability cards are managed by
 Homey and do not share these custom initialization guarantees.
 
-SWDM-2 adds `HmIP-SWDM-2-changed`, a device trigger with a Boolean `state` tag:
+SWDM-2 and SCI add `HmIP-SWDM-2-changed` and `HmIP-SCI-changed`, respectively,
+each a device trigger with a Boolean `state` tag:
 true is open and false is closed. It fires for each validated live edge after
 updating the native `alarm_contact` capability and availability. Use the event tag
 for the transition value; standard capability cards remain controlled by Homey.
 
 ## Sources and next models
+
+- [HmIP-SCI manufacturer specifications](https://homematic-ip.com/en/product/contact-interface)
+- [Manufacturer datapoint reference: SCI_V1, STATE and SABOTAGE](https://www.eq-3.de/Downloads/eq3/download%20bereich/hm_web_ui_doku/HmIP_Device_Documentation.pdf)
 
 - [HmIP-PS-2 manufacturer specifications](https://homematic-ip.com/en/product/pluggable-switch)
 - [CCU device type suffix example: HmIP-PS-2 9YM](https://homematic-forum.de/forum/viewtopic.php?t=81009)

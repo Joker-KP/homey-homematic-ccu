@@ -54,6 +54,17 @@ License source: https://github.com/LRuesink-WebArray/homey-matic/blob/e7a16bb12d
 The repository LICENSE grants the following MIT license; the SVG contains
 no additional author or license notice. Original asset bytes are preserved.
 
+HmIP-SCI graphics reused unchanged from the matching HmIP-SCI driver:
+Repository: LRuesink-WebArray/homey-matic (based on twendt/homey-matic)
+Commit: e7a16bb12dca80bad04e0527870f5a64ed03ef28
+Source files:
+- https://github.com/LRuesink-WebArray/homey-matic/blob/e7a16bb12dca80bad04e0527870f5a64ed03ef28/drivers/HmIP-SCI/assets/icon.svg
+- https://github.com/LRuesink-WebArray/homey-matic/blob/e7a16bb12dca80bad04e0527870f5a64ed03ef28/drivers/HmIP-SCI/assets/images/small.png
+- https://github.com/LRuesink-WebArray/homey-matic/blob/e7a16bb12dca80bad04e0527870f5a64ed03ef28/drivers/HmIP-SCI/assets/images/large.png
+License source: https://github.com/LRuesink-WebArray/homey-matic/blob/e7a16bb12dca80bad04e0527870f5a64ed03ef28/LICENSE
+The SVG has no additional author or license notice. The following MIT license
+and Timo Wendt copyright notice apply to these graphics as well.
+
 MIT License
 
 Copyright (c) 2018 Timo Wendt

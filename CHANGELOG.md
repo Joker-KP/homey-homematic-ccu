@@ -2,6 +2,13 @@
 
 ## 1.0.0 — 2026-12-21
 
+- Implement HmIP-SCI discovery, pairing, contact and tamper alarms, two-AAA
+  battery estimate, voltage, signal and complete live datapoint diagnostics.
+- Share validated contact conversion and ordered Flow transitions with SWDM-2;
+  preserve rapid equal-timestamp edges and suppress startup/reconnect changes.
+- Bundle licensed SCI graphics with source attribution, extend English/Polish
+  settings and verify all six models through protocol, lifecycle and UI fixtures.
+
 - Recognize the CCU-reported HmIP-PS-2 9YM type as HmIP-PS-2 during discovery
   and connection checks. Preserve the existing driver/device IDs and validate
   pairing, live settings and independent control of multiple plugs.
