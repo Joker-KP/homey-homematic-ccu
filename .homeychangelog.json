@@ -1,0 +1,6 @@
+{
+  "1.0.0": {
+    "en": "Added support for HomeMatic IP sensors and smart plugs through CCU-Jack.",
+    "pl": "Dodano obsługę czujników i inteligentnych gniazdek HomeMatic IP przez CCU-Jack."
+  }
+}
