@@ -51,7 +51,7 @@ class SthoState extends DatapointState {
       .map(([id, capability]) => [capability, this.measurement(id)]));
     const low = this.value('LOW_BAT');
     const voltage = this.measurement('OPERATING_VOLTAGE');
-    // Two AA cells: reference estimate, 2.4–3.0 V maps to 20–100%.
+    // Two AA cells: 2.4–3.0 V maps to 20–100%.
     const estimate = voltage === null ? null
       : Math.max(0, Math.min(100, Math.round(20 + 80 * (voltage - 2.4) / 0.6)));
     result.measure_battery = low === true ? Math.min(10, estimate ?? 10) : estimate;

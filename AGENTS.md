@@ -31,12 +31,19 @@ requested. README.md and docs/ARCHITECTURE.md describe current behavior.
 - `test/`: synthetic protocol fixtures, Homey doubles, broker and UI tests.
 - `test/drivers/<model>/state.test.js`: model state suites, mirroring driver folders.
 - `locales/`: English and Polish messages; keep keys aligned.
-- `assets/` and `drivers/*/assets/`: existing reference graphics.
-- `reference/`: supplied original project, read for context and leave unchanged.
+- `assets/` and `drivers/*/assets/`: app and device graphics.
 
 Edit Compose sources, then run Homey tooling to regenerate the tracked root
 `app.json`. Do not hand-edit `app.json`, `.homeybuild/` or `node_modules/`.
-Keep `reference/` excluded in both `.gitignore` and `.homeyignore`.
+
+## Device icons
+
+For icons needed by additional requested device types, use the
+[homey-matic driver catalog](https://github.com/LRuesink-WebArray/homey-matic/tree/master/drivers).
+Choose assets for the matching physical model and verify their license and author
+notices before copying. Record the exact source file URL and commit, when available,
+in NOTICE for any newly reused material. Download assets during development and
+bundle them in the app. Keep existing graphics unchanged unless requested.
 
 ## Communication requirements for future work
 
@@ -72,7 +79,7 @@ npm run validate
 npm run validate:publish
 ```
 
-Check `.homeybuild/` contains the app and four drivers but no `reference/` or
+Check `.homeybuild/` contains the app and four drivers but no development files or
 local configuration. Homey build/validation regenerates `app.json` and
 `.homeybuild/`; avoid those commands for a read-only review.
 
@@ -84,4 +91,4 @@ Hardware testing needs an explicit target Homey and CCU3. Never use
 
 Report which checks ran and any limitations. Inspect the final diff/status when
 Git metadata is available. Preserve the GPLv3 license and update NOTICE when
-reusing additional reference material.
+reusing third-party code or assets.

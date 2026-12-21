@@ -720,8 +720,7 @@
         "alarm_contact",
         "measure_signal_strength",
         "alarm_battery",
-        "measure_voltage",
-        "alarm_tamper"
+        "measure_voltage"
       ],
       "energy": {
         "batteries": [

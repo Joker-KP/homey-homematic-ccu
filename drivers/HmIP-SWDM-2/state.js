@@ -19,7 +19,7 @@ class SwdmState extends DatapointState {
     if (point.id === 'STATE') {
       return point.type === 'BOOL' ? typeof value === 'boolean' : [0, 1].includes(value);
     }
-    if (['LOW_BAT', 'SABOTAGE', 'UNREACH'].includes(point.id)) return typeof value === 'boolean';
+    if (['LOW_BAT', 'UNREACH'].includes(point.id)) return typeof value === 'boolean';
     if (point.id === 'ERROR_CODE') return Number.isSafeInteger(value) && value >= 0;
     if (point.id === 'OPERATING_VOLTAGE') {
       return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 5;
@@ -43,14 +43,13 @@ class SwdmState extends DatapointState {
     const low = this.value('LOW_BAT');
     const voltage = this.mapping.has('OPERATING_VOLTAGE_STATUS') && this.value('OPERATING_VOLTAGE_STATUS') !== 0
       ? null : this.value('OPERATING_VOLTAGE');
-    // Two AAA cells: reference estimate, 2.4–3.0 V maps to 20–100%.
+    // Two AAA cells: 2.4–3.0 V maps to 20–100%.
     const estimate = voltage === null ? null
       : Math.max(0, Math.min(100, Math.round(20 + 80 * (voltage - 2.4) / 0.6)));
     return {
       alarm_contact: this.contact(),
       measure_battery: low === true ? Math.min(10, estimate ?? 10) : estimate,
       alarm_battery: low,
-      alarm_tamper: this.value('SABOTAGE'),
       measure_voltage: voltage,
       measure_signal_strength: rssi(this.value('RSSI_DEVICE')),
     };

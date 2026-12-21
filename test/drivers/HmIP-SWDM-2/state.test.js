@@ -20,7 +20,7 @@ test('SWDM restores contact, battery, voltage, RSSI, alarms and all diagnostics 
   const state = initialized();
   assert.equal(state.availability(), null);
   assert.deepEqual(state.capabilities(), {
-    alarm_contact: false, measure_battery: 80, alarm_battery: false, alarm_tamper: false,
+    alarm_contact: false, measure_battery: 80, alarm_battery: false,
     measure_voltage: 2.85, measure_signal_strength: -63,
   });
   assert.equal(state.diagnostics().length, points.length);
@@ -120,10 +120,6 @@ test('SWDM optional values stay unknown, validate alarms/RSSI and respect per-ch
   state.accept(topic('LOW_BAT'), { v: true, ts: ++ts, s: 0 });
   assert.equal(state.capabilities().measure_battery, 10);
   assert.equal(state.capabilities().alarm_battery, true);
-  state.accept(topic('SABOTAGE'), { v: true, ts: ++ts, s: 0 });
-  assert.equal(state.capabilities().alarm_tamper, true);
-  state.accept(topic('SABOTAGE'), { v: 'false', ts: ++ts, s: 0 });
-  assert.equal(state.capabilities().alarm_tamper, null);
   for (const v of [1, 2, 3, '0', null]) {
     state.accept(topic('OPERATING_VOLTAGE_STATUS'), { v, ts: ++ts, s: 0 });
     assert.equal(state.capabilities().measure_voltage, null);
@@ -144,7 +140,7 @@ test('SWDM optional values stay unknown, validate alarms/RSSI and respect per-ch
   }
   const minimal = initialized(points.filter(point => point.id === 'STATE'));
   assert.equal(minimal.availability(), null);
-  for (const capability of ['alarm_battery', 'alarm_tamper', 'measure_battery', 'measure_voltage', 'measure_signal_strength']) {
+  for (const capability of ['alarm_battery', 'measure_battery', 'measure_voltage', 'measure_signal_strength']) {
     assert.equal(minimal.capabilities()[capability], null);
   }
   const status = points.find(point => point.id === 'OPERATING_VOLTAGE_STATUS');

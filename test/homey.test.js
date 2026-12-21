@@ -786,6 +786,37 @@ async function addSwdm(env, metadata = swdm.points) {
   return device;
 }
 
+for (const existing of [false, true]) {
+  test(`SWDM ${existing ? 'already paired' : 'new'} device has no tamper capability after initialization`, async t => {
+    const env = await setup(t, SwdmDriver);
+    const legacyPoint = {
+      ...swdm.points.find(point => point.id === 'LOW_BAT'),
+      id: 'SABOTAGE', path: `/device/${swdm.serial}/0/SABOTAGE`,
+      topic: `device/status/${swdm.serial}/0/SABOTAGE`,
+    };
+    const metadata = existing ? [...swdm.points, legacyPoint] : swdm.points;
+    const device = new SwdmDevice(env.homey, env.driver,
+      { id: `fixture-ccu:${swdm.serial}`, serial: swdm.serial, connectionId: 'fixture-ccu' }, { points: metadata });
+    env.driver.devices = [device];
+    if (existing) device.capabilities.set('alarm_tamper', true);
+    await device.onInit();
+    await until(() => device.getAvailable());
+    await device.updates;
+    const manifest = require('../drivers/HmIP-SWDM-2/driver.compose.json');
+    assert.equal(manifest.capabilities.includes('alarm_tamper'), false);
+    assert.deepEqual([...device.capabilities.keys()].sort(), [...manifest.capabilities].sort());
+    assert.equal(Object.hasOwn(device.describe().capabilities, 'alarm_tamper'), false);
+    if (existing) {
+      await env.publish(legacyPoint.topic, { v: true, ts: 2000, s: 0 });
+      await until(() => device.describe().datapoints.find(point => point.id === 'SABOTAGE')?.pv?.v === true);
+      await device.updates;
+      assert.equal(device.hasCapability('alarm_tamper'), false);
+      assert.equal(Object.hasOwn(device.describe().capabilities, 'alarm_tamper'), false);
+    }
+    assert.deepEqual(env.triggers, []);
+  });
+}
+
 for (const type of ['BOOL', 'ENUM']) {
   test(`SWDM ${type} MQTT bursts preserve every short true-false-true edge through slow writes and a delayed snapshot`, async t => {
     const env = await setup(t, SwdmDriver);
@@ -883,7 +914,7 @@ test('SWDM clears invalid state and optional values, distinguishes faults and do
   assert.equal(device.getCapabilityValue('measure_voltage'), 2.85);
   assert.equal(device.describe().capabilities.alarm_contact, false);
   assert.equal(device.getCapabilityValue('alarm_battery'), false);
-  assert.equal(device.getCapabilityValue('alarm_tamper'), false);
+  assert.equal(device.hasCapability('alarm_tamper'), false);
   assert.equal(device.getCapabilityValue('measure_signal_strength'), -63);
   await env.publish(swdm.topic('STATE'), { v: 'false', ts: 2000, s: 0 });
   await until(() => device.getCapabilityValue('alarm_contact') === null && !device.getAvailable());
@@ -906,8 +937,6 @@ test('SWDM clears invalid state and optional values, distinguishes faults and do
   await env.publish(swdm.topic('LOW_BAT'), { v: true, ts: 4000, s: 0 });
   await until(() => device.getCapabilityValue('alarm_battery') === true);
   assert.equal(device.getCapabilityValue('measure_battery'), 10);
-  await env.publish(swdm.topic('SABOTAGE'), { v: true, ts: 4000, s: 0 });
-  await until(() => device.getCapabilityValue('alarm_tamper') === true);
   assert.deepEqual(env.triggers, []);
   await env.publish(swdm.topic('STATE'), { v: 1, ts: 5000, s: 0 });
   await until(() => env.triggers.length === 1);

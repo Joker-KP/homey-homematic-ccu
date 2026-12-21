@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Remove the unsupported tamper alarm from new and already paired HmIP-SWDM-2
+  devices; this model does not publish `SABOTAGE`.
+
+- Document the homey-matic driver catalog as the source for future device icons
+  and streamline development documentation and build/lint configuration.
+
 - Rename the app to HomeMatic CCU and update its English/Polish description to
   describe HomeMatic devices through CCU-Jack.
 
@@ -60,7 +66,7 @@
 ## 0.1.0 — 2026-12-20
 
 - Create the HomeMatic app (`com.homematic.ccu`) using Homey SDK 3 and Compose.
-- Add four driver placeholders and preserve reference capability definitions.
+- Add four driver placeholders with their capability definitions.
 - Reuse device graphics and the existing app icon.
 - Add English/Polish placeholder messages and explicit unavailable pairing.
 - Document the CCU-Jack MQTT/VEAP direction and incremental implementation plan.

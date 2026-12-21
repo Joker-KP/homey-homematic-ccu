@@ -4,7 +4,7 @@ const js = require('@eslint/js');
 
 module.exports = [
   {
-    ignores: ['reference/**', '.homeybuild/**', 'node_modules/**', 'coverage/**'],
+    ignores: ['.homeybuild/**', 'node_modules/**', 'coverage/**'],
   },
   {
     ...js.configs.recommended,

@@ -87,8 +87,8 @@ plus sensor serial, so saving a changed address preserves paired devices.
 
 Native read-only capabilities show handle position, four illuminance values,
 outdoor temperature and humidity, or contact state, plus estimated battery,
-low battery, voltage and device RSSI. SRH and SWDM-2 also show optional tamper.
-SLO retains all four `measure_luminance.*` IDs and uses the reference two-AA-cell
+low battery, voltage and device RSSI. SRH also shows optional tamper.
+SLO retains all four `measure_luminance.*` IDs and uses a two-AA-cell
 2.4–3.0 V battery estimate, rather than SRH's one-cell range. Discovered measurement
 status flags must be normal (0); unknown/overflow and invalid process values clear
 the corresponding SLO capability to null. A status is matched to its measurement's
@@ -106,7 +106,7 @@ the same connection editor view. Connection checks count all supported models.
 (0–99%) and optional voltage (0–5 V), with strict metadata types and per-channel
 status gating. Both climate readings and all discovered health datapoints must
 be valid for availability. An unusable reading clears only its own capability;
-optional absent datapoints stay unknown. Two AA cells use the reference 2.4–3.0 V
+optional absent datapoints stay unknown. Two AA cells use a 2.4–3.0 V
 battery estimate, capped at 10% when `LOW_BAT` is true. Other discovered values
 such as `TEMPERATURE_OUT_OF_RANGE` are exposed through diagnostics. It uses
 Homey's built-in capability Flow cards and adds no custom triggers. Repeated
@@ -117,8 +117,10 @@ initialization, retained updates and recovery.
 Booleans are used directly; numeric ENUM/INTEGER 0 (closed) and 1 (open) become
 false/true. Other values and bad process quality clear `alarm_contact` to unknown.
 Contact state and discovered health points are required for availability. Two AAA
-cells use the reference 2.4–3.0 V estimate, with low battery capped at 10%; optional
-voltage status gates the matching channel. Optional `SABOTAGE` maps to tamper.
+cells use a 2.4–3.0 V estimate, with low battery capped at 10%; optional
+voltage status gates the matching channel. SWDM-2 does not publish `SABOTAGE` and
+has no tamper capability; its device initialization removes `alarm_tamper` from
+already paired devices.
 Every discovered datapoint remains visible in diagnostics.
 
 Live contact reports are never debounced, batched, sorted or collapsed into a final
@@ -167,7 +169,7 @@ Errors exposed to users/logs are bounded messages without payloads or credential
 
 ## Flow contracts
 
-The reference custom IDs are retained:
+The custom Flow IDs are:
 
 - Device trigger `HmIP-SRH-changed` and condition `HmIP-SRH-state-is`.
 - Global trigger `HmIP-SRH-changed-generic`.
@@ -176,8 +178,8 @@ The reference custom IDs are retained:
 
 State IDs stay `"0"` closed, `"1"` tilted, `"2"` open. The generic trigger retains
 raw string `state` and `device` tags and adds `state_label` and `device_serial`.
-Unlike the reference's vacuous empty-set result, all-windows conditions require
-at least one device. State conditions require availability to avoid using stale
+All-windows conditions require at least one device.
+State conditions require availability to avoid using stale
 values from offline devices.
 
 SLO adds device triggers `HmIP-SLO-{current,average,lowest,highest}-changed` with a
@@ -208,5 +210,5 @@ for the transition value; standard capability cards remain controlled by Homey.
 
 Add other model-specific mappings and tests in separate increments. Do not restore
 XML-API polling, LAST_CHANGE variables or inferred Boolean inversions. The bounded
-UDP discovery exception locates controllers only. Existing devices from the differently named reference app
-need new pairing; no migration is implemented.
+UDP discovery exception locates controllers only. Devices paired with another
+Homey app ID need new pairing; no cross-app migration is implemented.

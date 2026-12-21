@@ -28,7 +28,7 @@ class SrhState extends DatapointState {
     const low = this.value('LOW_BAT');
     if (typeof voltage === 'number' && voltage >= 0 && voltage <= 5) {
       result.measure_voltage = voltage;
-      // Reference HmIP-SRH estimate: 1.0–1.5 V maps to 20–100%.
+      // One AAA cell: 1.0–1.5 V maps to 20–100%.
       const estimate = Math.max(0, Math.min(100, Math.round(20 + 80 * (voltage - 1) / 0.5)));
       result.measure_battery = low === true ? Math.min(10, estimate) : estimate;
     } else if (low === true) result.measure_battery = 10;

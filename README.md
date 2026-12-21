@@ -85,7 +85,7 @@ The HmIP-SRH device view exposes these read-only sensor capabilities:
 | `RSSI_DEVICE` | Device signal strength in dBm |
 | `SABOTAGE` | Tamper alarm |
 
-Battery percentage is an estimate using the reference's 1.0–1.5 V range, not a
+Battery percentage is an estimate using a 1.0–1.5 V range, not a
 percentage reported by the sensor. Missing optional readings are not filled with
 invented defaults.
 
@@ -148,10 +148,11 @@ The HmIP-SWDM-2 magnetic contact exposes these read-only values:
 | `OPERATING_VOLTAGE` | `measure_voltage` and estimated `measure_battery` |
 | `LOW_BAT` | `alarm_battery`; constrains the battery estimate |
 | `RSSI_DEVICE` | `measure_signal_strength` in dBm |
-| `SABOTAGE`, when discovered | `alarm_tamper` |
 
-SWDM-2 uses two **AAA** cells and the reference's **2.4–3.0 V** battery estimate,
-with low battery capped at 10%. A `BOOL` contact accepts only JSON true/false;
+SWDM-2 uses two **AAA** cells and a **2.4–3.0 V** battery estimate,
+with low battery capped at 10%. It does not publish `SABOTAGE`, so Homey does not
+show a tamper alarm. The obsolete alarm is removed from already paired SWDM-2
+devices when the app initializes them. A `BOOL` contact accepts only JSON true/false;
 `ENUM` or `INTEGER` metadata accepts only 0 (closed) or 1 (open), converting these
 to Homey's Boolean capability. Strings, other numbers and bad process quality
 clear the contact to unknown and make the device unavailable. Discovered health
@@ -211,8 +212,8 @@ and is not an independent CCU heartbeat check.
 | Any window is… | At least one available HmIP-SRH has the selected state |
 | Any window is unavailable | At least one paired HmIP-SRH is unavailable |
 
-The six custom Flow IDs and original `state`/`device` tags are preserved from the
-reference. The `state` tag is the string `"0"`, `"1"` or `"2"`; `state_label` adds
+The six custom Flow IDs and `state`/`device` tag contracts remain stable.
+The `state` tag is the string `"0"`, `"1"` or `"2"`; `state_label` adds
 its translated name. Homey's standard capability cards cover battery, voltage,
 signal and tamper alarms.
 
@@ -272,7 +273,7 @@ SDK double and a browser DOM. They do not connect to your CCU3. See
 
 `npm run build` writes `.homeybuild/` and regenerates the tracked root `app.json`.
 Edit `.homeycompose/app.json`, custom capabilities, Flow definitions and
-`drivers/*/*.compose.json` as sources. Reference files, tests, development tools
+`drivers/*/*.compose.json` as sources. Tests, development tools
 and local secrets are excluded from app builds.
 Validation also recreates `.homeybuild/`; run `npm run build` last when you want
 to keep a complete build artifact with production dependencies.
@@ -293,7 +294,7 @@ NODE_OPTIONS=--disable-warning=DEP0040 npm run build
 .homeycompose/         App metadata, custom capabilities and global Flow cards
 app.json              Generated Homey manifest
 app.js / api.js       Shared connection ownership and authenticated app API
-assets/               Reused app icon and current store artwork
+assets/               App icon and store artwork
 lib/ccu-jack/         Configuration, bounded VEAP requests and MQTT lifecycle
 lib/datapoint-state.js Shared process-value validation and health
 drivers/<model>/state.js Model-specific validated capability conversion
@@ -304,10 +305,13 @@ locales/              English and Polish application messages
 test/                 Protocol, device, Flow and UI fixtures/tests
 test/drivers/<model>/ Model-specific state tests, mirroring driver folders
 docs/                 Architecture and verification notes
-reference/            Supplied original project, unchanged and excluded
 ```
 
 See [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for implementation guidance. This app's
-ID is separate from `com.homematic.sensors`; existing pairings/Flows do not migrate
-automatically.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for implementation guidance. Devices and
+Flows paired with a different Homey app ID do not migrate automatically.
+
+For icons for additional requested device types, use the
+[homey-matic driver catalog](https://github.com/LRuesink-WebArray/homey-matic/tree/master/drivers).
+Check each asset's license and author notices and record its source in NOTICE
+before bundling it. Current device icons and product images remain unchanged.

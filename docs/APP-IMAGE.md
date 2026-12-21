@@ -21,7 +21,7 @@ mounting, not as the background or a pasted product cutout:
 - [Installation reference](https://homematic-ip.com/sites/default/files/styles/original_webp/public/images/035_HmIP_Mood_Stills.jpg.webp?itok=8uFsKjYL)
 
 Manufacturer reference images remain the property of their respective owners and
-are not bundled with the app. The original project icon and driver graphics are
+are not bundled with the app. The app icon and driver graphics are
 unchanged.
 
 The composition follows the image requirements in the

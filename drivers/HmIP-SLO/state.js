@@ -57,7 +57,7 @@ class SloState extends DatapointState {
     result.alarm_battery = low;
     const voltage = this.measurement('OPERATING_VOLTAGE');
     result.measure_voltage = voltage;
-    // Two AA cells: reference estimate, 2.4–3.0 V maps to 20–100%.
+    // Two AA cells: 2.4–3.0 V maps to 20–100%.
     const estimate = voltage === null ? null
       : Math.max(0, Math.min(100, Math.round(20 + 80 * (voltage - 2.4) / 0.6)));
     result.measure_battery = low === true ? Math.min(10, estimate ?? 10) : estimate;

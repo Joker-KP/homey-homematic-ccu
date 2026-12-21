@@ -9,7 +9,6 @@ const definitions = [
   ['0', 'OPERATING_VOLTAGE_STATUS', 'ENUM', 0, ''],
   ['0', 'RSSI_DEVICE', 'INTEGER', 193, 'dBm'],
   ['0', 'RSSI_PEER', 'INTEGER', -69, 'dBm'],
-  ['0', 'SABOTAGE', 'BOOL', false, ''],
   ['0', 'CONFIG_PENDING', 'BOOL', false, ''],
   ['0', 'DUTY_CYCLE', 'BOOL', false, ''],
   // Use an arbitrary channel to exercise metadata-driven discovery.
