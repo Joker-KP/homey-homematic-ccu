@@ -93,11 +93,11 @@ are controlled by Homey and have Homey's own initialization semantics.
 
 Explicit `UNREACH` and `ERROR_CODE` faults remain distinct from MQTT connectivity
 and missing/invalid process state. Discovered UNREACH must be initialized and valid.
-ERROR_CODE is fault telemetry: an absent report or CCU-Jack's exact uncertain
-startup placeholder `{ v: 0, s: 100, ts: 0 }` remains unknown without blocking
+ERROR_CODE is fault telemetry: an absent report or CCU-Jack's uncertain zero
+`{ v: 0, s: 100, ts: ... }`, with any valid timestamp, remains unknown without blocking
 otherwise usable devices. Other malformed or unusable error-code reports still
 block availability. The last confirmed error code is remembered within the device
-state instance across MQTT epochs; missing/placeholder data cannot clear a known
+state instance across MQTT epochs; missing/uncertain-zero data cannot clear a known
 fault. Only a valid zero code clears it. App restarts and connection replacement
 create a new state instance. `faultCode()` supplies the confirmed code when a
 fault remains active with an unknown current reading. Diagnostics expose
@@ -253,6 +253,14 @@ Native capabilities are `onoff`, RSSI, optional internal device temperature and
 the optional overheating alarm. The plug has no battery or consumption capability.
 Shared health checks and discovered overheating/overload faults gate availability
 separately from broker connectivity. Overheating maps to `alarm_heat` as well.
+CCU-Jack can leave ERROR_OVERHEAT and ERROR_OVERLOAD at uncertain false
+`{ v: false, s: 100, ts: ... }`, including a zero timestamp, after a reboot.
+These readings and missing alarm reports remain unknown without blocking valid
+relay state and reachability, including during the automatic snapshot grace period.
+Malformed and other bad-quality reports still block availability.
+Each confirmed active alarm is remembered across MQTT epochs,
+including `alarm_heat`; only a valid false report clears it. Uncertain false cannot
+clear a known alarm. This memory belongs to the running PS-2 state instance.
 Bad measurement quality clears only the affected measurement; invalid feedback
 blocks control.
 

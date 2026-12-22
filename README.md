@@ -272,9 +272,16 @@ or confirmation is lost. Inspect the relay state before repeating an action.
 
 The plug has mains power and exposes no battery estimate or measured consumption.
 Device temperature is an internal diagnostic, not room temperature. Missing
-optional readings remain unknown; discovered reachability and overheating/overload
-datapoints must be valid before the plug becomes available. An uninitialized
-ERROR_CODE follows the shared health rules below. All discovered datapoints appear
+optional readings remain unknown. Discovered reachability must be valid before the
+plug becomes available. Missing overheating/overload reports and reports of
+`{ "v": false, "s": 100 }` remain unknown without blocking otherwise valid relay
+feedback and reachability; their timestamp may be zero or nonzero. This also applies
+while the automatic REST snapshot is waiting for its recovery grace period.
+Malformed and other bad-quality alarm reports still block availability.
+A confirmed overheating/overload alarm, including
+`alarm_heat`, stays active through uncertain reports and MQTT reconnects until
+a valid `false` clears it. This memory lasts for the running device instance.
+An uninitialized ERROR_CODE follows the shared health rules below. All discovered datapoints appear
 in app settings. The bundled HMIP-PS graphics and MIT notice are recorded in NOTICE.
 
 App settings have two tabs, **CCU connections** first and **Live devices** second.
@@ -302,12 +309,13 @@ automatically when the app initializes.
 MQTT disconnection, missing/invalid state, `UNREACH` and a nonzero `ERROR_CODE`
 produce distinct unavailable reasons. Device fault messages include the reported
 `ERROR_CODE` directly. Discovered UNREACH must be a valid Boolean. ERROR_CODE may
-be unreported, or contain CCU-Jack's startup placeholder `{ "v": 0, "s": 100, "ts": 0 }`,
+be unreported, or contain CCU-Jack's uncertain zero `{ "v": 0, "s": 100, "ts": ... }`
+(with either a zero or nonzero timestamp),
 without blocking otherwise valid state and reachability. This fault status remains
 unknown, not healthy; live settings show an amber indicator and an explicit message.
 Malformed fault reports and other uncertain/bad-quality fault readings still block
 availability. A confirmed nonzero error remains effective through MQTT reconnects
-with missing/placeholder fault data until a valid zero code clears it. This memory
+with missing/uncertain-zero fault data until a valid zero code clears it. This memory
 lasts for the running device instance, not across app restarts or connection replacement.
 The raw datapoint table preserves reported values, labels uncertain quality and
 shows unknown zero timestamps as a dash. Optional values are shown only when the

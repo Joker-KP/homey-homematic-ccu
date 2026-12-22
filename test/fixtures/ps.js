@@ -6,6 +6,7 @@ const definitions = [
   ['0', 'UNREACH', 'BOOL', false, '', 5],
   ['0', 'ERROR_CODE', 'INTEGER', 0, '', 5],
   ['0', 'ERROR_OVERHEAT', 'BOOL', false, '', 5],
+  ['0', 'ERROR_OVERLOAD', 'BOOL', false, '', 5],
   ['0', 'ACTUAL_TEMPERATURE', 'FLOAT', 27.5, '°C', 5],
   ['0', 'RSSI_DEVICE', 'INTEGER', 193, 'dBm', 5],
   ['0', 'RSSI_PEER', 'INTEGER', -69, 'dBm', 5],

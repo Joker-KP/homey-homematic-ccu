@@ -913,14 +913,63 @@ function switchWrites(env) {
   return env.requests.filter(request => request.body?.writePVs?.length);
 }
 
-test('PS-2 retained MQTT initializes during the recovery grace and explicit commands remain immediate', async t => {
+test('PS-2 missing diagnostic reports permit startup, commands and reconnect during recovery grace', async t => {
   const env = await setup(t, PsDriver);
-  for (const [topic, pv] of Object.entries(ps.values)) await env.publish(topic, pv);
+  const connection = env.app.getConnection('fixture-ccu');
+  connection.snapshotGrace = 120000;
+  await env.publish(ps.topic('STATE', '2'), { v: true, ts: 2000, s: 0 });
+  await env.publish(ps.topic('UNREACH'), { v: false, ts: 2000, s: 0 });
+  const device = await addPs(env);
+  const check = () => {
+    const description = device.describe();
+    assert.equal(description.available, true);
+    assert.equal(description.reason, null);
+    assert.equal(description.faultStatusUnknown, true);
+    assert.equal(description.errorCode, null);
+    assert.equal(device.getCapabilityValue('alarm_heat'), null);
+    assert.equal(device.getCapabilityValue('measure_temperature'), null);
+    for (const id of ['ERROR_CODE', 'ERROR_OVERHEAT', 'ERROR_OVERLOAD', 'ACTUAL_TEMPERATURE']) {
+      const point = description.datapoints.find(point => point.id === id);
+      assert.equal(point.pv, null);
+      assert.equal(point.current, false);
+      assert.equal(point.invalid, false);
+    }
+    assert.equal(env.requests.filter(request => request.body?.readPaths?.length).length, 0);
+  };
+  check();
+  assert.equal(device.getCapabilityValue('onoff'), true);
+  const off = device.capabilityListeners.get('onoff')(false);
+  await until(() => switchWrites(env).length === 1);
+  await env.publish(ps.topic('STATE', '2'), { v: false, ts: 2001, s: 0 });
+  await off;
+  check();
+  const epoch = connection.epoch;
+  connection.delay = 5;
+  for (const client of Object.values(env.broker.clients)) client.close();
+  await until(() => connection.connected && connection.epoch > epoch && device.getAvailable());
+  await device.updates;
+  check();
+  assert.equal(device.getCapabilityValue('onoff'), false);
+  assert.equal(switchWrites(env).length, 1);
+});
+
+test('PS-2 retained MQTT with uncertain diagnostic placeholders initializes during recovery grace and commands remain immediate', async t => {
+  const env = await setup(t, PsDriver);
+  const uncertain = new Set(['ERROR_CODE', 'ERROR_OVERHEAT', 'ERROR_OVERLOAD', 'ACTUAL_TEMPERATURE']);
+  for (const point of ps.points) {
+    await env.publish(point.topic, uncertain.has(point.id)
+      ? { v: point.type === 'BOOL' ? false : 0, ts: point.id === 'ERROR_CODE' ? 1500 : 0, s: 100 }
+      : ps.values[point.topic]);
+  }
   const connection = env.app.getConnection('fixture-ccu');
   connection.snapshotGrace = 120000;
   connection.snapshotInterval = 1000;
   const device = await addPs(env);
   assert.equal(device.getAvailable(), true);
+  assert.equal(device.describe().faultStatusUnknown, true);
+  assert.equal(device.describe().errorCode, null);
+  assert.equal(device.getCapabilityValue('alarm_heat'), null);
+  assert.equal(device.getCapabilityValue('measure_temperature'), null);
   assert.equal(env.requests.filter(request => request.body?.readPaths?.length).length, 0);
   const on = device.capabilityListeners.get('onoff')(true);
   await until(() => switchWrites(env).length === 1);
@@ -928,15 +977,26 @@ test('PS-2 retained MQTT initializes during the recovery grace and explicit comm
   await on;
   assert.equal(device.getCapabilityValue('onoff'), true);
   assert.equal(env.requests.filter(request => request.body?.readPaths?.length).length, 0);
+  const epoch = connection.epoch;
+  connection.delay = 5;
+  for (const client of Object.values(env.broker.clients)) client.close();
+  await until(() => connection.connected && connection.epoch > epoch && device.getAvailable());
+  await device.updates;
+  assert.equal(device.describe().faultStatusUnknown, true);
+  assert.equal(device.describe().errorCode, null);
+  assert.equal(device.getCapabilityValue('onoff'), true);
+  assert.equal(switchWrites(env).length, 1);
+  assert.equal(env.requests.filter(request => request.body?.readPaths?.length).length, 0);
 });
 
-test('PS-2 cold-start ERROR_CODE stays unknown while live state and reachability enable confirmed commands', async t => {
+test('PS-2 cold-start diagnostics stay unknown while live state and reachability enable confirmed commands', async t => {
   const env = await setup(t, PsDriver);
   const connection = env.app.getConnection('fixture-ccu');
   const snapshot = connection.veap.snapshot.bind(connection.veap);
-  const coldTopics = new Set([ps.topic('STATE', '2'), ps.topic('UNREACH'), ps.topic('ERROR_CODE')]);
+  const coldTopics = new Set([ps.topic('STATE', '2'), ps.topic('UNREACH'), ps.topic('ERROR_CODE'),
+    ps.topic('ERROR_OVERHEAT'), ps.topic('ERROR_OVERLOAD'), ps.topic('ACTUAL_TEMPERATURE')]);
   connection.veap.snapshot = async points => (await snapshot(points)).map(reading => coldTopics.has(reading.topic)
-    ? { ...reading, pv: { ...reading.pv, ts: 0, s: 100 } } : reading);
+    ? { ...reading, pv: { ...reading.pv, ts: reading.topic === ps.topic('ERROR_CODE') ? 1500 : 0, s: 100 } } : reading);
   const device = new PsDevice(env.homey, env.driver,
     { id: `fixture-ccu:${ps.serial}`, serial: ps.serial, connectionId: 'fixture-ccu' }, { points: ps.points });
   env.driver.devices = [device];
@@ -954,7 +1014,9 @@ test('PS-2 cold-start ERROR_CODE stays unknown while live state and reachability
   assert.equal(device.getCapabilityValue('onoff'), true);
   assert.equal(device.describe().faultStatusUnknown, true);
   assert.equal(device.describe().errorCode, null);
-  assert.deepEqual(device.describe().datapoints.find(point => point.id === 'ERROR_CODE').pv, { v: 0, ts: 0, s: 100 });
+  assert.equal(device.getCapabilityValue('alarm_heat'), null);
+  assert.equal(device.getCapabilityValue('measure_temperature'), null);
+  assert.deepEqual(device.describe().datapoints.find(point => point.id === 'ERROR_CODE').pv, { v: 0, ts: 1500, s: 100 });
   assert.equal(switchWrites(env).length, 0);
   const off = action(false);
   await until(() => switchWrites(env).length === 1);
@@ -980,6 +1042,43 @@ test('PS-2 cold-start ERROR_CODE stays unknown while live state and reachability
   assert.equal(device.describe().faultStatusUnknown, false);
   assert.equal(device.describe().errorCode, 0);
 });
+
+for (const [id, reason] of [['ERROR_OVERHEAT', 'device.overheat'], ['ERROR_OVERLOAD', 'device.overload']]) {
+  test(`PS-2 confirmed ${id} blocks commands through uncertain retained reports and reconnect until a valid clear`, async t => {
+    const env = await setup(t, PsDriver);
+    for (const [topic, pv] of Object.entries(ps.values)) await env.publish(topic, pv);
+    const connection = env.app.getConnection('fixture-ccu');
+    connection.snapshotGrace = 120000;
+    const device = await addPs(env);
+    const action = device.capabilityListeners.get('onoff');
+    const topic = ps.topic(id);
+    await env.publish(topic, { v: true, ts: 2000, s: 0 });
+    await until(() => device.describe().reason === reason);
+    await assert.rejects(action(true), /errors.switch_unavailable/);
+    await env.publish(topic, { v: false, ts: 2001, s: 100 });
+    await until(() => device.state.values.get(topic)?.s === 100);
+    await device.updates;
+    assert.equal(device.describe().reason, reason);
+    assert.equal(device.getAvailable(), false);
+    await assert.rejects(action(true), /errors.switch_unavailable/);
+    const epoch = connection.epoch;
+    connection.delay = 5;
+    for (const client of Object.values(env.broker.clients)) client.close();
+    await until(() => connection.connected && connection.epoch > epoch && device.state.seen.has(topic));
+    await device.updates;
+    assert.equal(device.describe().reason, reason);
+    assert.equal(device.getAvailable(), false);
+    if (id === 'ERROR_OVERHEAT') assert.equal(device.getCapabilityValue('alarm_heat'), true);
+    await assert.rejects(action(true), /errors.switch_unavailable/);
+    assert.equal(switchWrites(env).length, 0);
+    await env.publish(topic, { v: false, ts: 3000, s: 0 });
+    await until(() => device.getAvailable());
+    await device.updates;
+    assert.equal(device.getCapabilityValue('alarm_heat'), false);
+    await action(false);
+    assert.equal(switchWrites(env).length, 1);
+  });
+}
 
 test('PS-2 pairing selects only unpaired plugs with separate feedback and writable STATE metadata', async t => {
   const env = await setup(t, PsDriver);

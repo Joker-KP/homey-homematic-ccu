@@ -11,7 +11,7 @@ const models = [
 ];
 
 for (const [model, className, name] of models) {
-  test(`${model} starts with missing or uncertain zero-timestamp ERROR_CODE while requiring valid reachability`, () => {
+  test(`${model} starts with missing or uncertain zero ERROR_CODE at any timestamp while requiring valid reachability`, () => {
     const State = require(`../drivers/${model}/state`)[className];
     const fixture = require(`./fixtures/${name}`);
     const error = fixture.points.find(point => point.id === 'ERROR_CODE') || {
@@ -31,10 +31,14 @@ for (const [model, className, name] of models) {
     state.accept(reach.topic, { v: false, ts: 1000, s: 0 });
     assert.equal(state.availability(), null);
     assert.equal(state.value('ERROR_CODE'), null);
-    state.accept(error.topic, { v: 0, ts: 0, s: 100 }, { snapshot: true });
-    assert.equal(state.availability(), null);
-    assert.equal(state.faultCode(), null);
-    assert.deepEqual(state.diagnostics().find(point => point.id === 'ERROR_CODE').pv, { v: 0, ts: 0, s: 100 });
+    for (const ts of [0, 1500, 1797930000000]) {
+      const pv = { v: 0, ts, s: 100 };
+      state.accept(error.topic, pv, { snapshot: true });
+      assert.equal(state.availability(), null);
+      assert.equal(state.value('ERROR_CODE'), null);
+      assert.equal(state.faultCode(), null);
+      assert.deepEqual(state.diagnostics().find(point => point.id === 'ERROR_CODE').pv, pv);
+    }
     state.accept(reach.topic, { v: true, ts: 2000, s: 0 });
     assert.equal(state.availability(), 'device.unreachable');
     state.disconnect();
@@ -54,9 +58,9 @@ function initialized() {
   return state;
 }
 
-test('PS-2 only exempts uninitialized fault data; malformed, nonzero and later uncertain reports still block', () => {
+test('PS-2 only exempts uncertain zero fault data; malformed, nonzero and bad-quality reports still block', () => {
   for (const pv of [null, {}, { v: '0', ts: 0, s: 100 }, { v: 7, ts: 0, s: 100 },
-    { v: 0, ts: 0, s: 200 }, { v: 0, ts: 2000, s: 100 }, { v: -1, ts: 2000, s: 0 },
+    { v: 0, ts: 0, s: 200 }, { v: 0, ts: 2000, s: 64 }, { v: -1, ts: 2000, s: 0 },
     { v: '0', ts: 2000, s: 0 }, { v: 0, ts: -1, s: 100 }]) {
     const state = initialized();
     state.accept(ps.topic('ERROR_CODE'), pv);
@@ -70,7 +74,8 @@ test('PS-2 only exempts uninitialized fault data; malformed, nonzero and later u
   state.accept(ps.topic('STATE', '2'), { v: true, ts: 3000, s: 0 });
   assert.equal(state.availability(), null);
   state.accept(ps.topic('ERROR_OVERHEAT'), { v: false, ts: 2000, s: 100 });
-  assert.equal(state.availability(), 'device.state_missing');
+  assert.equal(state.availability(), null);
+  assert.equal(state.capabilities().alarm_heat, null);
 });
 
 test('PS-2 preserves a confirmed fault across reconnect and unknown snapshots until a valid clear report', () => {
@@ -83,6 +88,10 @@ test('PS-2 preserves a confirmed fault across reconnect and unknown snapshots un
   for (const point of ps.points.filter(point => point.id !== 'ERROR_CODE')) {
     state.accept(point.topic, ps.values[point.topic], { snapshot: true });
   }
+  assert.equal(state.availability(), 'device.fault');
+  assert.equal(state.faultCode(), 7);
+  state.accept(errorTopic, { v: 0, ts: 2500, s: 100 });
+  assert.equal(state.value('ERROR_CODE'), null);
   assert.equal(state.availability(), 'device.fault');
   assert.equal(state.faultCode(), 7);
   state.accept(errorTopic, { v: 0, ts: 0, s: 100 }, { snapshot: true });

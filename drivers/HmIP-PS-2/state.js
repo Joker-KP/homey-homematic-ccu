@@ -2,6 +2,8 @@
 
 const { DatapointState, rssi } = require('../../lib/datapoint-state');
 
+const ALARMS = { ERROR_OVERHEAT: 'device.overheat', ERROR_OVERLOAD: 'device.overload' };
+
 function switchPoints(points) {
   const states = points.filter(point => point.id === 'STATE' && point.type === 'BOOL'
     && Number.isInteger(point.operations) && point.operations >= 0 && point.operations <= 7
@@ -22,6 +24,7 @@ class PsState extends DatapointState {
     if (!selected) throw new Error('errors.no_switch');
     this.mapping.set('STATE', selected.feedback.topic);
     this.commandPoint = selected.command;
+    this.activeAlarms = new Set();
   }
 
   validValue(point, value) {
@@ -37,11 +40,22 @@ class PsState extends DatapointState {
   availability() {
     const health = this.health();
     if (health) return health;
-    for (const [id, reason] of [['ERROR_OVERHEAT', 'device.overheat'], ['ERROR_OVERLOAD', 'device.overload']]) {
-      if (this.value(id) === true) return reason;
-      if (this.mapping.has(id) && this.value(id) === null) return 'device.state_missing';
+    for (const [id, reason] of Object.entries(ALARMS)) {
+      if (this.alarm(id) === true) return reason;
+      const topic = this.mapping.get(id);
+      if (topic && this.value(id) === null) {
+        const pv = this.values.get(topic);
+        // Missing reports and uncertain false are unknown telemetry, not a confirmed clear alarm.
+        if (this.invalid.has(topic) || (this.seen.has(topic) && !(pv?.s === 100 && pv.v === false))) {
+          return 'device.state_missing';
+        }
+      }
     }
     return this.value('STATE') === null ? 'device.state_missing' : null;
+  }
+
+  alarm(id) {
+    return this.activeAlarms.has(id) ? true : this.value(id);
   }
 
   capabilities() {
@@ -49,8 +63,20 @@ class PsState extends DatapointState {
       onoff: this.value('STATE'),
       measure_signal_strength: rssi(this.value('RSSI_DEVICE')),
       measure_temperature: this.value('ACTUAL_TEMPERATURE'),
-      alarm_heat: this.value('ERROR_OVERHEAT'),
+      alarm_heat: this.alarm('ERROR_OVERHEAT'),
     };
+  }
+
+  accept(topic, pv, flags = {}) {
+    const result = super.accept(topic, pv, flags);
+    if (!result) return null;
+    const point = this.points.get(topic);
+    if (Object.hasOwn(ALARMS, point.id) && this.mapping.get(point.id) === topic) {
+      const value = this.value(point.id);
+      if (value === true) this.activeAlarms.add(point.id);
+      else if (value === false) this.activeAlarms.delete(point.id);
+    }
+    return result;
   }
 }
 

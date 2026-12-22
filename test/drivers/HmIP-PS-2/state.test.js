@@ -104,3 +104,87 @@ test('PS-2 optional readings stay unknown and invalid temperature or RSSI does n
   assert.equal(minimal.capabilities().alarm_heat, null);
   assert.equal(minimal.capabilities().measure_temperature, null);
 });
+
+test('PS-2 missing optional diagnostics do not block valid relay state and reachability on startup or reconnect', () => {
+  for (const reconnect of [false, true]) {
+    const state = reconnect ? initialized() : new PsState(points);
+    if (reconnect) state.disconnect();
+    state.connect();
+    assert.equal(state.availability(), 'device.state_missing');
+    state.accept(topic('STATE', '2'), { v: true, ts: 2000, s: 0 }, { retained: true });
+    assert.equal(state.availability(), 'device.state_missing');
+    state.accept(topic('UNREACH'), { v: false, ts: 2000, s: 0 }, { retained: true });
+    assert.equal(state.availability(), null);
+    assert.equal(state.capabilities().onoff, true);
+    assert.equal(state.capabilities().alarm_heat, null);
+    assert.equal(state.capabilities().measure_temperature, null);
+    for (const id of ['ERROR_CODE', 'ERROR_OVERHEAT', 'ERROR_OVERLOAD', 'ACTUAL_TEMPERATURE']) {
+      assert.equal(state.value(id), null);
+      assert.equal(state.diagnostics().find(point => point.id === id).current, false);
+      assert.equal(state.accept(topic(id), undefined, { snapshot: true }), null);
+      assert.equal(state.availability(), null);
+    }
+  }
+});
+
+test('PS-2 startup diagnostic placeholders leave alarms and temperature unknown without blocking valid relay feedback', () => {
+  for (const flags of [{ retained: true }, { snapshot: true }]) {
+    for (const ts of [0, 1500]) {
+      const state = new PsState(points);
+      const uncertain = new Set(['ERROR_CODE', 'ERROR_OVERHEAT', 'ERROR_OVERLOAD', 'ACTUAL_TEMPERATURE']);
+      state.connect();
+      for (const point of points) {
+        const pv = values[point.topic];
+        state.accept(point.topic, uncertain.has(point.id) ? { ...pv, ts, s: 100 } : pv, flags);
+      }
+      assert.equal(state.availability(), null);
+      assert.equal(state.capabilities().onoff, false);
+      assert.equal(state.capabilities().alarm_heat, null);
+      assert.equal(state.capabilities().measure_temperature, null);
+      for (const point of state.diagnostics().filter(point => uncertain.has(point.id))) {
+        assert.deepEqual(point.pv, { ...values[point.topic], ts, s: 100 });
+        assert.equal(point.invalid, false);
+      }
+      state.accept(topic('UNREACH'), { v: false, ts: 2000, s: 100 });
+      assert.equal(state.availability(), 'device.state_missing');
+      state.accept(topic('UNREACH'), { v: false, ts: 2001, s: 0 });
+      state.accept(topic('STATE', '2'), { v: true, ts: 2000, s: 100 });
+      assert.equal(state.availability(), 'device.state_missing');
+    }
+  }
+});
+
+for (const [id, reason] of [['ERROR_OVERHEAT', 'device.overheat'], ['ERROR_OVERLOAD', 'device.overload']]) {
+  test(`PS-2 ${id} rejects malformed and bad-quality reports and preserves confirmed alarms through reconnect`, () => {
+    for (const pv of [null, {}, { v: 'false', ts: 2000, s: 0 }, { v: 'false', ts: 2000, s: 100 },
+      { v: true, ts: 2000, s: 100 }, { v: false, ts: 2000, s: 200 }, { v: false, ts: -1, s: 100 }]) {
+      const state = initialized();
+      state.accept(topic(id), pv);
+      assert.equal(state.availability(), 'device.state_missing', JSON.stringify(pv));
+      state.accept(topic(id), { v: false, ts: 3000, s: 0 });
+      assert.equal(state.availability(), null);
+    }
+    const state = initialized();
+    state.accept(topic(id), { v: true, ts: 2000, s: 0 });
+    assert.equal(state.availability(), reason);
+    state.accept(topic(id), { v: false, ts: 2001, s: 100 });
+    assert.equal(state.availability(), reason);
+    if (id === 'ERROR_OVERHEAT') assert.equal(state.capabilities().alarm_heat, true);
+    state.accept(topic(id), { v: 'false', ts: 2002, s: 0 });
+    assert.equal(state.availability(), reason);
+    state.disconnect();
+    state.connect();
+    for (const point of points.filter(point => point.id !== id)) {
+      state.accept(point.topic, values[point.topic], { snapshot: true });
+    }
+    assert.equal(state.availability(), reason);
+    state.accept(topic(id), { v: false, ts: 0, s: 100 }, { snapshot: true });
+    assert.equal(state.availability(), reason);
+    if (id === 'ERROR_OVERHEAT') assert.equal(state.capabilities().alarm_heat, true);
+    state.accept(topic(id), { v: false, ts: 3000, s: 0 });
+    assert.equal(state.availability(), null);
+    assert.equal(state.capabilities().alarm_heat, false);
+    assert.equal(state.accept(topic(id), { v: true, ts: 2000, s: 0 }, { snapshot: true }), null);
+    assert.equal(state.availability(), null);
+  });
+}
