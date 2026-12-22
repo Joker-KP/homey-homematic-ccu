@@ -6,7 +6,7 @@ const { EventEmitter } = require('node:events');
 const { setImmediate: flush } = require('node:timers/promises');
 const JackConnection = require('../lib/ccu-jack/connection');
 
-function connectionFixture(t, options = {}) {
+function connectionFixture(t, options = {}, config = {}) {
   const clients = [];
   const subscriptions = [];
   const reads = [];
@@ -24,7 +24,7 @@ function connectionFixture(t, options = {}) {
     clients.push(client);
     return client;
   };
-  const connection = new JackConnection({ mqttUrl: 'mqtt://fixture' }, { connect, ...options });
+  const connection = new JackConnection({ mqttUrl: 'mqtt://fixture', ...config }, { connect, ...options });
   connection.on('problem', key => problems.push(key));
   connection.veap.snapshot = points => new Promise((resolve, reject) => {
     peak = Math.max(peak, ++active);
@@ -56,6 +56,145 @@ async function tick(t, milliseconds) {
   t.mock.timers.tick(milliseconds);
   await flush();
 }
+
+for (const seconds of [0, 5, 3600]) {
+  test(`saved recovery delay of ${seconds} seconds controls automatic snapshots`, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+    const env = connectionFixture(t, {}, { recoveryDelay: seconds });
+    env.watch('DEVICE1');
+    env.clients[0].emit('connect');
+    await flush();
+    if (seconds > 0) {
+      await tick(t, seconds * 1000 - 1);
+      assert.equal(env.reads.length, 0);
+      await tick(t, 1);
+    }
+    assert.equal(env.reads.length, 1);
+    assert.equal(env.reads[0].at, seconds * 1000);
+    env.reads[0].finish();
+    await flush();
+  });
+}
+
+test('sync now skips grace, reuses pending reads and coalesces clicks while preserving pacing and subscriptions', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  const env = connectionFixture(t);
+  const first = env.watch('FIRST');
+  const second = env.watch('SECOND');
+  env.clients[0].emit('connect');
+  await flush();
+  await tick(t, 60000);
+  assert.deepEqual(env.connection.syncNow(), { count: 2 });
+  const batch = env.connection.manualSync.promise;
+  assert.deepEqual(env.connection.syncNow(), { count: 2 });
+  assert.equal(env.connection.manualSync.promise, batch);
+  await flush();
+  assert.equal(env.reads.length, 1);
+  assert.equal(env.reads[0].at, 60000);
+  env.reads[0].finish();
+  await flush();
+  env.connection.syncNow();
+  await tick(t, 999);
+  assert.equal(env.reads.length, 1);
+  await tick(t, 1);
+  assert.equal(env.reads.length, 2);
+  env.reads[1].finish();
+  await batch;
+  assert.equal(env.connection.manualSync, null);
+  assert.equal(env.subscriptions.length, 2);
+  assert.equal(first.starts, 1);
+  assert.equal(second.starts, 1);
+  for (const device of [first, second]) {
+    assert.equal(device.data.length, 1);
+    assert.deepEqual(device.data[0].flags, { retained: true, snapshot: true });
+  }
+  // A new manual batch refreshes an already initialized connection without resetting it.
+  env.connection.syncNow();
+  const next = env.connection.manualSync.promise;
+  await flush();
+  env.connection.syncNow();
+  await tick(t, 999);
+  assert.equal(env.reads.length, 2);
+  await tick(t, 1);
+  assert.equal(env.reads.length, 3);
+  env.reads[2].finish();
+  await flush();
+  await tick(t, 1000);
+  assert.equal(env.reads.length, 4);
+  env.reads[3].finish();
+  await next;
+  assert.equal(env.peak, 1);
+  assert.equal(env.subscriptions.length, 2);
+  assert.equal(first.starts, 1);
+  assert.equal(first.data.length, 2);
+});
+
+test('sync now refuses offline or empty connections and does not change the default recovery delay', async t => {
+  const env = connectionFixture(t);
+  assert.throws(() => env.connection.syncNow(), /errors.sync_offline/);
+  env.connection.start();
+  env.clients[0].emit('connect');
+  assert.throws(() => env.connection.syncNow(), /errors.sync_no_devices/);
+  assert.equal(env.connection.snapshotGrace, 120000);
+  env.connection.close();
+  assert.throws(() => env.connection.syncNow(), /errors.sync_offline/);
+  assert.equal(env.reads.length, 0);
+});
+
+test('manual sync during an in-flight read is cancelled on disconnect and restores grace without replay', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  const env = connectionFixture(t, { snapshotGrace: 100, snapshotInterval: 10, retryMin: 1, retryMax: 1 });
+  const device = env.watch('DEVICE1');
+  env.clients[0].emit('connect');
+  await flush();
+  await tick(t, 100);
+  assert.equal(env.reads.length, 1);
+  env.connection.syncNow();
+  const old = env.connection.manualSync.promise;
+  env.clients[0].emit('close');
+  await tick(t, 1);
+  env.clients[1].emit('connect');
+  await flush();
+  env.reads[0].finish();
+  await old;
+  assert.equal(device.data.length, 0);
+  await tick(t, 99);
+  assert.equal(env.reads.length, 1);
+  await tick(t, 1);
+  assert.equal(env.reads.length, 2);
+  env.reads[1].finish();
+  await flush();
+  await tick(t, 1000);
+  assert.equal(env.reads.length, 2);
+  assert.equal(device.data.length, 1);
+  assert.equal(env.peak, 1);
+});
+
+test('manual sync leaves other CCUs waiting and skips devices removed before their read', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  const first = connectionFixture(t);
+  const other = connectionFixture(t);
+  const removed = first.watch('REMOVED');
+  const kept = first.watch('KEPT');
+  other.watch('OTHER');
+  first.clients[0].emit('connect');
+  other.clients[0].emit('connect');
+  await flush();
+  first.connection.syncNow();
+  const batch = first.connection.manualSync.promise;
+  removed.stop();
+  await flush();
+  assert.equal(first.reads.length, 1);
+  assert.equal(first.reads[0].points[0].topic, kept.point.topic);
+  first.reads[0].finish();
+  await batch;
+  await tick(t, 119999);
+  assert.equal(other.reads.length, 0);
+  await tick(t, 1);
+  assert.equal(other.reads.length, 1);
+  other.reads[0].finish();
+  await flush();
+});
 
 test('12 devices subscribe immediately, receive MQTT during the default grace and snapshot sequentially one second apart', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });

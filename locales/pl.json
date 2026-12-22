@@ -23,6 +23,9 @@
     "no_alarm": "Brak alarmu"
   },
   "errors": {
+    "recovery_delay": "Czas oczekiwania musi być liczbą całkowitą od 0 do 3600 sekund.",
+    "sync_offline": "CCU-Jack jest offline. Spróbuj zsynchronizować po ponownym połączeniu.",
+    "sync_no_devices": "Przed synchronizacją sparuj urządzenie z tą centralą CCU.",
     "config": "Podaj poprawne adresy REST i MQTT bez danych logowania w adresie. Użyj osobnych pól nazwy użytkownika i hasła.",
     "certificate": "Podaj poprawny certyfikat CA w formacie PEM.",
     "http": "Brak dostępu do CCU-Jack. Sprawdź adres REST, zaporę i certyfikat TLS.",
@@ -85,6 +88,12 @@
     "no_saved_password": "Hasło nie jest ustawione"
   },
   "settings": {
+    "recovery_delay": "Czas oczekiwania po połączeniu (sekundy)",
+    "recovery_hint": "Czas od połączenia z CCU do odświeżenia wartości urządzeń. Aktualizacje na żywo działają w tym czasie. Domyślnie: 120 sekund. Wartość 0 oznacza natychmiastowe odświeżenie; maksimum: 3600.",
+    "sync_now": "Synchronizuj teraz",
+    "sync_hint": "Odśwież sparowane urządzenia przy użyciu zapisanego połączenia i pomiń pozostały czas oczekiwania. Niezapisane zmiany nie są stosowane.",
+    "sync_requesting": "Zlecanie synchronizacji…",
+    "sync_requested": "Zlecono synchronizację __count__ urządzeń. Wartości będą aktualizowane po odświeżeniu każdego urządzenia.",
     "subtitle": "Połączenia CCU i wartości urządzeń na żywo",
     "devices": "Urządzenia",
     "empty": "Brak sparowanych urządzeń. Skonfiguruj połączenie z CCU, a następnie dodaj urządzenie HomeMatic w Homey.",

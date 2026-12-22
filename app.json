@@ -65,6 +65,10 @@
     "getDevices": {
       "method": "GET",
       "path": "/devices"
+    },
+    "syncConnection": {
+      "method": "POST",
+      "path": "/connections/:id/sync"
     }
   },
   "flow": {

@@ -5,6 +5,7 @@ function onHomeyReady(Homey) {
   const status = document.getElementById('status');
   const save = document.getElementById('save');
   const remove = document.getElementById('delete');
+  const sync = document.getElementById('sync-now');
   const find = document.getElementById('find-ccus');
   const use = document.getElementById('use-ccu');
   const discovered = document.getElementById('discovered-ccu');
@@ -86,16 +87,29 @@ function onHomeyReady(Homey) {
     document.getElementById('ccu-results').hidden = true;
     const config = connections.find(item => item.id === select.value) || {};
     for (const field of fields) document.getElementById(field).value = config[field] || '';
+    document.getElementById('recoveryDelay').value = config.recoveryDelay ?? 120;
     document.getElementById('clearPassword').checked = false;
     remove.disabled = !select.value;
+    sync.disabled = !select.value;
     find.textContent = Homey.__(config.ccuSerial ? 'setup.rediscover_ccu' : 'setup.find_ccus');
     status.textContent = '';
   }
 
   function busy(value) {
-    for (const control of [save, remove, find, use, select]) control.disabled = value;
+    for (const control of [save, remove, sync, find, use, select]) control.disabled = value;
     remove.disabled = value || !select.value;
+    sync.disabled = value || !select.value;
   }
+
+  sync.addEventListener('click', async () => {
+    busy(true);
+    status.textContent = Homey.__('settings.sync_requesting');
+    try {
+      const result = await api('POST', `/connections/${encodeURIComponent(select.value)}/sync`);
+      status.textContent = Homey.__('settings.sync_requested', { count: result.count });
+    } catch (error) { status.textContent = errorText(error); }
+    finally { busy(false); }
+  });
 
   find.addEventListener('click', async () => {
     const version = ++discoveryVersion;
@@ -245,6 +259,7 @@ function onHomeyReady(Homey) {
     try {
       const body = { id: select.value || undefined, clearPassword: document.getElementById('clearPassword').checked };
       for (const field of fields) body[field] = document.getElementById(field).value;
+      body.recoveryDelay = document.getElementById('recoveryDelay').valueAsNumber;
       const result = await api('POST', '/connections', body);
       await loadConnections(result.id);
       status.textContent = Homey.__('setup.saved', { count: result.found });

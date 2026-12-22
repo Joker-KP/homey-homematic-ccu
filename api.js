@@ -23,6 +23,9 @@ module.exports = {
   async deleteConnection({ homey, params }) {
     return localized(homey, () => homey.app.deleteConnection(params.id));
   },
+  async syncConnection({ homey, params }) {
+    return localized(homey, () => homey.app.syncConnection(params.id));
+  },
   async getDevices({ homey }) {
     return homey.app.diagnostics();
   },

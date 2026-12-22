@@ -49,6 +49,7 @@ module.exports = class HomeMaticApp extends Homey.App {
       const config = normalizeConfig({
         ...input,
         ccuSerial: input.ccuSerial ?? previous?.ccuSerial,
+        recoveryDelay: input.recoveryDelay === undefined ? previous?.recoveryDelay : input.recoveryDelay,
         password: input.clearPassword ? '' : (input.password || previous?.password || ''),
       });
       if (previous?.ccuSerial && config.ccuSerial !== previous.ccuSerial) {
@@ -99,6 +100,14 @@ module.exports = class HomeMaticApp extends Homey.App {
 
   diagnostics() {
     return [...this.devices].map(device => device.describe());
+  }
+
+  syncConnection(id) {
+    this.getConfig(id);
+    if (this.stopping) throw new Error('errors.sync_offline');
+    const connection = this.connections.get(id);
+    if (!connection || connection.closed || !connection.connected) throw new Error('errors.sync_offline');
+    return connection.syncNow();
   }
 
   publishDevice(device) {

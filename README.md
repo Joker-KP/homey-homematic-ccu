@@ -34,7 +34,10 @@ snapshot on connection/reconnection, and explicit plug switching commands; there
 system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack.
 
 After the initial MQTT connection and every reconnect, automatic REST snapshots
-wait **120 seconds** to give the CCU time to finish starting. MQTT subscriptions
+wait **120 seconds by default** to give the CCU time to finish starting. In app
+settings, select a saved CCU connection and set **Recovery wait (seconds)** to a
+whole number from **0 to 3600**, then choose **Test and save**. Zero disables the
+wait. Existing connections keep the two-minute default until changed. MQTT subscriptions
 and retained/live updates start immediately, so devices with sufficient valid MQTT
 data can become available during this grace period. Each saved CCU connection
 reads one device snapshot at a time, leaving at least **one second after completion**
@@ -42,6 +45,14 @@ before the next read. Devices added during recovery share the remaining grace;
 an individual device's UNREACH report does not restart it. User-initiated discovery
 and valid plug commands are not delayed by this snapshot queue. The snapshot
 contents and the existing reconnect-on-initialization-failure behavior are unchanged.
+
+Use **Sync now** in the saved connection editor to skip the current wait and
+refresh its paired devices. It also works after recovery has finished. Pending
+reads are reused and devices are still read one at a time with the one-second
+spacing. The button uses saved settings, leaves unsaved edits alone and requires
+an active MQTT connection. It does not write device state or trigger button/contact
+Flows. If the connection drops, the request is cancelled; the next connection
+starts its configured recovery wait again. Check **Live devices** for results.
 
 Automatic state snapshots exclude `INSTALL_TEST`: reading its uninitialized value
 can provoke a radio query and a communication fault on a sleeping HmIP device.

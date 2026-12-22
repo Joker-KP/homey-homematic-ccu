@@ -24,7 +24,7 @@ function translate(key, params = {}) {
   return message.replace(/__(\w+)__/g, (match, name) => params[name] ?? match);
 }
 
-async function settingsPage(t, { connections = [], devices = [], tab, language = 'en', failPath } = {}) {
+async function settingsPage(t, { connections = [], devices = [], tab, language = 'en', failPath, handleRequest } = {}) {
   const dom = new JSDOM(fs.readFileSync('settings/index.html', 'utf8'), {
     runScripts: 'outside-only', url: 'https://settings.test/',
   });
@@ -41,6 +41,7 @@ async function settingsPage(t, { connections = [], devices = [], tab, language =
     ready() {}, confirm() {}, on: (name, callback) => events.set(name, callback),
     api(method, path, body, callback) {
       requests.push({ method, path, body });
+      if (handleRequest) return handleRequest(method, path, body, callback);
       if (path === failPath) callback(new Error('Fixture load failure'));
       else callback(null, path === '/connections' ? connections : devices);
     },
@@ -51,6 +52,73 @@ async function settingsPage(t, { connections = [], devices = [], tab, language =
   // Both initial API calls have resolved before returning the view.
   await Promise.resolve();
   return { dom, document: dom.window.document, events, requests };
+}
+
+for (const language of ['en', 'pl']) {
+  test(`settings save numeric recovery waits and sync the saved connection without applying drafts in ${language}`, async t => {
+    const config = { id: 'fixture/ccu', name: 'CCU', restUrl: 'https://saved.local:2122',
+      mqttUrl: 'mqtts://saved.local:8883', hasPassword: true };
+    const connections = [config, { ...config, id: 'zero', recoveryDelay: 0 }];
+    const messages = require(`../locales/${language}.json`);
+    let respond;
+    const { dom, document, requests } = await settingsPage(t, { language,
+      handleRequest(method, path, body, callback) {
+        if (path.endsWith('/sync')) respond = callback;
+        else if (method === 'POST') {
+          Object.assign(config, body);
+          callback(null, { id: config.id, found: 2 });
+        } else callback(null, path === '/connections' ? connections : []);
+      },
+    });
+    const select = document.getElementById('connection');
+    const delay = document.getElementById('recoveryDelay');
+    const sync = document.getElementById('sync-now');
+    const choose = id => {
+      select.value = id;
+      select.dispatchEvent(new dom.window.Event('change'));
+    };
+    assert.equal(delay.value, '120');
+    assert.equal(sync.disabled, true);
+    choose('zero');
+    assert.equal(delay.value, '0');
+    choose(config.id);
+    assert.equal(delay.value, '120');
+    assert.equal(sync.disabled, false);
+    for (const value of ['-1', '3601', '1.5', '']) {
+      delay.value = value;
+      assert.equal(delay.checkValidity(), false);
+    }
+    const draft = { restUrl: 'https://draft.local:2122', password: 'unsaved-fixture-secret', recoveryDelay: '7' };
+    for (const [key, value] of Object.entries(draft)) document.getElementById(key).value = value;
+    sync.click();
+    sync.click();
+    assert.equal(sync.disabled, true);
+    assert.equal(select.disabled, true);
+    assert.equal(document.getElementById('save').disabled, true);
+    assert.equal(requests.length, 3);
+    assert.equal(requests.at(-1).method, 'POST');
+    assert.equal(requests.at(-1).path, '/connections/fixture%2Fccu/sync');
+    assert.equal(requests.at(-1).body, null);
+    respond(null, { count: 2 });
+    await until(() => !sync.disabled);
+    assert.equal(document.getElementById('status').textContent,
+      messages.settings.sync_requested.replace('__count__', '2'));
+    for (const [key, value] of Object.entries(draft)) assert.equal(document.getElementById(key).value, value);
+    assert.equal(config.restUrl, 'https://saved.local:2122');
+    sync.click();
+    respond(new Error(messages.errors.sync_offline));
+    await until(() => !sync.disabled);
+    assert.equal(document.getElementById('status').textContent, messages.errors.sync_offline);
+    delay.value = '0';
+    document.getElementById('connection-form').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+    await until(() => !document.getElementById('save').disabled);
+    const saved = requests.find(request => request.method === 'POST' && request.path === '/connections');
+    assert.equal(saved.body.recoveryDelay, 0);
+    assert.equal(delay.value, '0');
+    choose('');
+    assert.equal(delay.value, '120');
+    assert.equal(sync.disabled, true);
+  });
 }
 
 test('settings put CCU connections first, group the form and preserve drafts and live updates across tabs', async t => {

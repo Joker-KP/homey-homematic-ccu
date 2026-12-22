@@ -414,6 +414,56 @@ test('connection editing never returns stored passwords and preserves them unles
   assert.equal(app.getConfig('fixture-ccu').password, '');
 });
 
+test('connection recovery delay defaults, persists across partial edits and rejects invalid values before probing', async t => {
+  const { app, config, requests } = await setup(t);
+  await app.saveConnection({ ...config, id: 'fixture-ccu' });
+  assert.equal(app.getConfig('fixture-ccu').recoveryDelay, 120);
+  await app.saveConnection({ ...config, id: 'fixture-ccu', recoveryDelay: 0 });
+  await app.saveConnection({ ...config, id: 'fixture-ccu', name: 'Renamed' });
+  assert.equal(app.listConnections()[0].recoveryDelay, 0);
+  assert.equal(App.prototype.getConnection.call(app, 'fixture-ccu').snapshotGrace, 0);
+  const before = requests.length;
+  for (const recoveryDelay of [-1, 3601, 1.5, '120', '', null, true]) {
+    await assert.rejects(app.saveConnection({ ...config, id: 'fixture-ccu', recoveryDelay }), /errors.recovery_delay/);
+  }
+  assert.equal(requests.length, before);
+  assert.equal(app.getConfig('fixture-ccu').recoveryDelay, 0);
+});
+
+test('sync API skips recovery and refreshes devices without Flow events or saving drafts', async t => {
+  const env = await setup(t);
+  const api = require('../api');
+  const params = { id: 'fixture-ccu' };
+  const config = structuredClone(env.app.getConfig(params.id));
+  await assert.rejects(api.syncConnection({ homey: env.homey, params }), /errors.sync_offline/);
+  await assert.rejects(api.syncConnection({ homey: env.homey, params: { id: 'missing' } }), /errors.connection_missing/);
+  assert.equal(env.requests.length, 0);
+  const connection = env.app.getConnection(params.id);
+  connection.snapshotGrace = 120000;
+  const device = new Device(env.homey, env.driver,
+    { id: `${params.id}:${serial}`, serial, connectionId: params.id }, { points });
+  env.driver.devices = [device];
+  await device.onInit();
+  await until(() => connection.connected && connection.snapshotWait);
+  assert.equal(device.getAvailable(), false);
+  assert.equal(env.requests.length, 0);
+  assert.deepEqual(await api.syncConnection({ homey: env.homey, params }), { count: 1 });
+  await until(() => device.getAvailable() && !connection.manualSync);
+  await device.updates;
+  assert.equal(device.getCapabilityValue('homematic_rhs_state'), '0');
+  assert.equal(env.triggers.length, 0);
+  assert.equal(env.requests.filter(request => request.body?.readPaths?.length).length, 1);
+  assert.deepEqual(await api.syncConnection({ homey: env.homey, params }), { count: 1 });
+  await until(() => !connection.manualSync);
+  await device.updates;
+  assert.equal(env.requests.filter(request => request.body?.readPaths?.length).length, 2);
+  assert.equal(env.triggers.length, 0);
+  assert.deepEqual(env.app.getConfig(params.id), config);
+  connection.close();
+  await assert.rejects(api.syncConnection({ homey: env.homey, params }), /errors.sync_offline/);
+  assert.equal(env.requests.length, 2);
+});
+
 test('CCU discovery routes expose suggestions without credentials or connection changes and filter saved serials', async t => {
   const { app, driver, config, requests } = await setup(t);
   const api = require('../api');

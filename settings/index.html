@@ -47,6 +47,15 @@
           <div class="homey-form-group"><label class="homey-form-label" for="restUrl" data-i18n="setup.rest_url"></label><input class="homey-form-input" id="restUrl" type="url" placeholder="https://ccu3.local:2122" required></div>
           <div class="homey-form-group"><label class="homey-form-label" for="mqttUrl" data-i18n="setup.mqtt_url"></label><input class="homey-form-input" id="mqttUrl" type="url" placeholder="mqtts://ccu3.local:8883" required></div>
         </div>
+        <div class="homey-form-group">
+          <label class="homey-form-label" for="recoveryDelay" data-i18n="settings.recovery_delay"></label>
+          <input class="homey-form-input" id="recoveryDelay" type="number" min="0" max="3600" step="1" value="120" required aria-describedby="recovery-hint">
+          <p id="recovery-hint" class="homey-form-hint" data-i18n="settings.recovery_hint"></p>
+        </div>
+        <div class="homey-form-group">
+          <button id="sync-now" class="homey-button-secondary" type="button" data-i18n="settings.sync_now" disabled></button>
+          <p class="homey-form-hint" data-i18n="settings.sync_hint"></p>
+        </div>
       </fieldset>
       <fieldset class="settings-group">
         <legend data-i18n="settings.credentials_group"></legend>

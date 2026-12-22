@@ -28,8 +28,9 @@ the same connection-ID/serial identity, with unchanged datapoint validation.
 `lib/ccu-jack/connection.js` uses MQTT.js with MQTT 3.1.1, clean sessions and QoS 1
 subscriptions. A connection is shared by devices on the same saved CCU. On every
 connect, each device starts a new initialization epoch, subscribes to its topics
-and queues a VEAP `~exgdata` snapshot. Automatic snapshots wait 120 seconds from
-each MQTT connect, including the first connection. Subscriptions and retained/live
+and queues a VEAP `~exgdata` snapshot. Automatic snapshots wait the saved
+`recoveryDelay` (integer seconds, 0–3600; default 120 for new and existing
+connections) from each MQTT connect, including the first connection. Subscriptions and retained/live
 MQTT delivery remain immediate, allowing availability and confirmed plug commands
 before REST initialization when sufficient valid MQTT data is present.
 
@@ -41,11 +42,24 @@ Disconnect, connection disposal and removal of the waiting device cancel its
 timer; queued tasks check the client, epoch and watcher identity before reading
 and before delivering results. Requests already sent retain their normal timeout;
 stale results are discarded. A device added to an already connected CCU uses the
-remaining shared grace and spacing, rather than starting another 120-second delay.
+remaining shared grace and spacing, rather than starting another recovery delay.
 Different saved CCUs have independent queues. Individual device UNREACH reports
 do not affect this connection-level scheduling.
 
-The grace/spacing only apply to automatic snapshots. User-initiated pairing,
+The authenticated `POST /connections/:id/sync` API requests a manual snapshot of
+all paired devices using the existing live connection. It rejects offline CCUs
+and connections without paired devices. It returns an accepted device count;
+results and later failures follow the usual device diagnostics and reconnect path.
+The settings **Sync now** button does not save or apply form drafts.
+Manual sync clears only the current recovery grace, preserves the request queue
+and one-second spacing, reuses pending per-device reads and coalesces concurrent
+requests for the same epoch. Completed devices can be refreshed again after the
+batch finishes. It does not restart subscriptions or device initialization and
+delivers readings with retained/snapshot flags, preserving stale-data and Flow
+suppression rules. Disconnects discard the batch's obsolete work and the next
+MQTT epoch restores the configured grace; manual requests are never replayed.
+
+The grace/spacing apply to device snapshots. User-initiated pairing,
 inventory and explicit state writes retain their existing behavior. Snapshot
 contents and failure handling are unchanged. Each snapshot is a one-off
 resynchronization, not a polling loop. Requests have a full-operation timeout and
