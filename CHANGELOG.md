@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Allow devices with valid state and reachability to initialize while ERROR_CODE
+  is unreported or contains CCU-Jack's uncertain zero-timestamp startup value.
+  Keep that fault status unknown and preserve confirmed faults across MQTT
+  reconnects until a valid clear report arrives.
+- Explain unknown fault status and uncertain process quality in English/Polish
+  live settings; show an unknown timestamp instead of a misleading 1970 date.
+
 ## 1.0.0 — 2026-12-21
 
 - Implement HmIP-SCI discovery, pairing, contact and tamper alarms, two-AAA

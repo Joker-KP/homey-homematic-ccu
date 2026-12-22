@@ -30,6 +30,7 @@ summary { min-height: 44px; box-sizing: border-box; padding: 12px 0; cursor: poi
 .device-health::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
 .device-health.is-available::before { background: #21865a; }
 .device-health.is-unavailable::before { background: #b83030; }
+.device-health.fault-unknown::before { background: #b17700; }
 .device-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 16px; margin: 0 0 16px; }
 .device-summary dt { font-size: 12px; margin-bottom: 4px; opacity: .8; }
 .device-summary dd { margin: 0; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }

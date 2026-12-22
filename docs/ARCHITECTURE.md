@@ -71,8 +71,19 @@ capability writes, availability changes and Flow triggers. Custom triggers see t
 are controlled by Homey and have Homey's own initialization semantics.
 
 Explicit `UNREACH` and `ERROR_CODE` faults remain distinct from MQTT connectivity
-and missing/invalid process state. Health datapoints present in metadata must be
-initialized before availability. No quiet-time timeout is applied to sensors.
+and missing/invalid process state. Discovered UNREACH must be initialized and valid.
+ERROR_CODE is fault telemetry: an absent report or CCU-Jack's exact uncertain
+startup placeholder `{ v: 0, s: 100, ts: 0 }` remains unknown without blocking
+otherwise usable devices. Other malformed or unusable error-code reports still
+block availability. The last confirmed error code is remembered within the device
+state instance across MQTT epochs; missing/placeholder data cannot clear a known
+fault. Only a valid zero code clears it. App restarts and connection replacement
+create a new state instance. `faultCode()` supplies the confirmed code when a
+fault remains active with an unknown current reading. Diagnostics expose
+`faultStatusUnknown` independently of availability; settings show an amber
+indicator and an English/Polish explanation. Raw uncertain quality stays visible
+with its numeric status, while a zero timestamp is displayed as unknown.
+No quiet-time timeout is applied to sensors.
 There is no independent CCU heartbeat: correctness depends on CCU-Jack reporting
 device health and notifications. Device fault messages include the validated
 `ERROR_CODE`; diagnostic snapshots and realtime updates carry it for the settings
@@ -133,7 +144,7 @@ results. Controls stay disabled while the initial connection list loads.
 
 `drivers/HmIP-STHO-A/state.js` validates HmIP-STHO-A temperature (−20 to +55 °C), humidity
 (0–99%) and optional voltage (0–5 V), with strict metadata types and per-channel
-status gating. Both climate readings and all discovered health datapoints must
+status gating. Both climate readings and the shared health checks must
 be valid for availability. An unusable reading clears only its own capability;
 optional absent datapoints stay unknown. Two AA cells use a 2.4–3.0 V
 battery estimate, capped at 10% when `LOW_BAT` is true. Other discovered values
@@ -146,7 +157,7 @@ initialization, retained updates and recovery.
 `drivers/HmIP-SCI/state.js`, validates each contact's metadata-typed `STATE`:
 Booleans are used directly; numeric ENUM/INTEGER 0 (closed) and 1 (open) become
 false/true. Other values and bad process quality clear `alarm_contact` to unknown.
-Contact state and discovered health points are required for availability. Two AAA
+Contact state and the shared health checks determine availability. Two AAA
 cells use a 2.4–3.0 V estimate, with low battery capped at 10%; optional
 voltage status gates the matching channel. SWDM-2 does not publish `SABOTAGE` and
 has no tamper capability; its device initialization removes `alarm_tamper` from
@@ -219,9 +230,10 @@ written or used as physical feedback. All channels remain in diagnostics.
 
 Native capabilities are `onoff`, RSSI, optional internal device temperature and
 the optional overheating alarm. The plug has no battery or consumption capability.
-Discovered health and overheating/overload faults gate availability separately
-from broker connectivity. Overheating maps to `alarm_heat` as well. Bad measurement
-quality clears only the affected measurement; invalid feedback blocks control.
+Shared health checks and discovered overheating/overload faults gate availability
+separately from broker connectivity. Overheating maps to `alarm_heat` as well.
+Bad measurement quality clears only the affected measurement; invalid feedback
+blocks control.
 
 `drivers/HmIP-PS-2/device.js` registers the standard onoff capability listener.
 User/Flow commands have a separate sequential queue, allowing MQTT feedback to
@@ -290,7 +302,7 @@ epoch are rejected by the shared process-value validator. Transport-level replay
 detection still permits first-seen DUP packets and fresh packet-ID reuse.
 
 Availability uses the shared health checks, so event-only button datapoints do not
-block initialization. Missing/invalid health, UNREACH, explicit ERROR_CODE faults
+block initialization. Missing/invalid UNREACH, explicit ERROR_CODE faults
 and a disconnected broker suppress presses independently. Reconnect clears the
 current-value epoch; retained last presses are never replayed. Events received
 while unavailable are not queued for later replay. Outage delivery guarantees

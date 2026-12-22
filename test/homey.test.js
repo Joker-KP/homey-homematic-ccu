@@ -900,6 +900,57 @@ function switchWrites(env) {
   return env.requests.filter(request => request.body?.writePVs?.length);
 }
 
+test('PS-2 cold-start ERROR_CODE stays unknown while live state and reachability enable confirmed commands', async t => {
+  const env = await setup(t, PsDriver);
+  const connection = env.app.getConnection('fixture-ccu');
+  const snapshot = connection.veap.snapshot.bind(connection.veap);
+  const coldTopics = new Set([ps.topic('STATE', '2'), ps.topic('UNREACH'), ps.topic('ERROR_CODE')]);
+  connection.veap.snapshot = async points => (await snapshot(points)).map(reading => coldTopics.has(reading.topic)
+    ? { ...reading, pv: { ...reading.pv, ts: 0, s: 100 } } : reading);
+  const device = new PsDevice(env.homey, env.driver,
+    { id: `fixture-ccu:${ps.serial}`, serial: ps.serial, connectionId: 'fixture-ccu' }, { points: ps.points });
+  env.driver.devices = [device];
+  await device.onInit();
+  await until(() => device.state?.values.has(ps.topic('STATE', '2')));
+  await device.updates;
+  const action = device.capabilityListeners.get('onoff');
+  await assert.rejects(action(true), /errors.switch_unavailable/);
+  await env.publish(ps.topic('UNREACH'), { v: false, ts: 2000, s: 0 });
+  await device.updates;
+  assert.equal(device.getAvailable(), false);
+  await env.publish(ps.topic('STATE', '2'), { v: true, ts: 2000, s: 0 });
+  await until(() => device.getAvailable());
+  await device.updates;
+  assert.equal(device.getCapabilityValue('onoff'), true);
+  assert.equal(device.describe().faultStatusUnknown, true);
+  assert.equal(device.describe().errorCode, null);
+  assert.deepEqual(device.describe().datapoints.find(point => point.id === 'ERROR_CODE').pv, { v: 0, ts: 0, s: 100 });
+  assert.equal(switchWrites(env).length, 0);
+  const off = action(false);
+  await until(() => switchWrites(env).length === 1);
+  await env.publish(ps.topic('STATE', '2'), { v: false, ts: 2001, s: 0 });
+  await off;
+  assert.equal(device.getCapabilityValue('onoff'), false);
+  await env.publish(ps.topic('ERROR_CODE'), { v: 7, ts: 3000, s: 0 }, { retain: false });
+  await until(() => device.describe().reason === 'device.fault');
+  await assert.rejects(action(true), /errors.switch_unavailable/);
+  const epoch = connection.epoch;
+  connection.delay = 5;
+  for (const client of Object.values(env.broker.clients)) client.close();
+  await until(() => connection.connected && connection.epoch > epoch
+    && device.state.values.get(ps.topic('ERROR_CODE'))?.s === 100);
+  await device.updates;
+  assert.equal(device.getAvailable(), false);
+  assert.equal(device.describe().reason, 'device.fault');
+  assert.equal(device.describe().errorCode, 7);
+  await assert.rejects(action(true), /errors.switch_unavailable/);
+  assert.equal(switchWrites(env).length, 1);
+  await env.publish(ps.topic('ERROR_CODE'), { v: 0, ts: 4000, s: 0 });
+  await until(() => device.getAvailable());
+  assert.equal(device.describe().faultStatusUnknown, false);
+  assert.equal(device.describe().errorCode, 0);
+});
+
 test('PS-2 pairing selects only unpaired plugs with separate feedback and writable STATE metadata', async t => {
   const env = await setup(t, PsDriver);
   const handlers = new Map();

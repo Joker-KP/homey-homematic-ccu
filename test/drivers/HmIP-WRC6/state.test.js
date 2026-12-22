@@ -78,9 +78,9 @@ test('WRC6 ignores retained/snapshot/duplicate, stale, malformed, false and bad-
 test('WRC6 distinguishes broker outage, uninitialized health, unreachable and device faults and never replays presses', () => {
   const fault = { ...points[0], id: 'ERROR_CODE', topic: topic('ERROR_CODE'), type: 'INTEGER' };
   const state = initialized([...points, fault]);
-  assert.equal(state.availability(), 'device.state_missing');
+  assert.equal(state.availability(), null);
   const press = () => state.accept(topic('PRESS_LONG', '6'), { v: true, ts: 2000, s: 0 }).changed;
-  assert.equal(press(), null);
+  assert.deepEqual(press(), { button: 6, press: 'long' });
   state.accept(fault.topic, { v: 0, ts: 2000, s: 0 });
   assert.deepEqual(press(), { button: 6, press: 'long' });
   state.accept(topic('UNREACH'), { v: true, ts: 2000, s: 0 });
@@ -94,7 +94,8 @@ test('WRC6 distinguishes broker outage, uninitialized health, unreachable and de
   assert.equal(state.availability(), 'device.bridge_offline');
   assert.equal(press(), null);
   state.connect();
-  assert.equal(state.availability(), 'device.state_missing');
+  assert.equal(state.availability(), 'device.fault');
+  assert.equal(state.faultCode(), 7);
   state.accept(topic('UNREACH'), { v: false, ts: 1000, s: 0 }, { retained: true });
   state.accept(fault.topic, { v: 0, ts: 1000, s: 0 }, { snapshot: true });
   assert.equal(state.accept(topic('PRESS_LONG', '6'), { v: true, ts: 1000, s: 0 }, { retained: true }).changed, null);

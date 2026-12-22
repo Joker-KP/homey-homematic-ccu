@@ -182,9 +182,12 @@ function onHomeyReady(Homey) {
     container.querySelector('h3').textContent = device.name;
     container.querySelector('.device-model').textContent = device.model || '';
     const health = container.querySelector('.device-health');
-    const reason = device.available ? 'settings.online' : (device.reason || 'device.connecting');
+    const unknownFault = device.available && device.faultStatusUnknown;
+    const reason = device.available ? (unknownFault ? 'settings.fault_unknown' : 'settings.online')
+      : (device.reason || 'device.connecting');
     health.textContent = `${device.serial} · ${Homey.__(reason, { code: device.errorCode })}`;
     health.className = `device-health ${device.available ? 'is-available' : 'is-unavailable'}`;
+    if (unknownFault) health.classList.add('fault-unknown');
     const overview = container.querySelector('.device-summary');
     overview.replaceChildren();
     const readings = metrics[device.model] || [];
@@ -223,9 +226,11 @@ function onHomeyReady(Homey) {
       if (point.invalid) tr.classList.add('invalid');
       const value = point.pv ? JSON.stringify(point.pv.v) : '—';
       const quality = !point.current ? Homey.__('settings.stale')
-        : point.invalid ? Homey.__('settings.invalid') : point.pv?.s === 0 ? Homey.__('settings.good') : String(point.pv?.s);
+        : point.invalid ? Homey.__('settings.invalid') : point.pv?.s === 0 ? Homey.__('settings.good')
+          : point.pv?.s >= 100 && point.pv.s < 200 ? Homey.__('settings.uncertain', { status: point.pv.s })
+            : String(point.pv?.s);
       for (const text of [`${point.channel}/${point.id}`, value, point.unit, quality,
-        point.pv ? new Date(point.pv.ts).toLocaleString() : '—']) {
+        point.pv?.ts > 0 ? new Date(point.pv.ts).toLocaleString() : '—']) {
         tr.insertCell().textContent = text;
       }
     }

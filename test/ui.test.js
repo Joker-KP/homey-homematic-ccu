@@ -96,6 +96,37 @@ test('settings put CCU connections first, group the form and preserve drafts and
   assert.equal(dom.window.localStorage.getItem('homematic.settings.tab'), 'devices');
 });
 
+for (const language of ['en', 'pl']) {
+  test(`settings distinguish availability from unknown ERROR_CODE and explain startup quality in ${language}`, async t => {
+    const messages = require(`../locales/${language}.json`);
+    const device = { id: 'plug', model: 'HmIP-PS-2', name: 'Plug', serial: ps.serial, available: true,
+      errorCode: null, faultStatusUnknown: true, capabilities: { onoff: false },
+      datapoints: ps.points.map(point => ({ ...point, current: true, invalid: false,
+        pv: point.id === 'ERROR_CODE' ? { v: 0, ts: 0, s: 100 } : ps.values[point.topic] })) };
+    const { document, events } = await settingsPage(t, { devices: [device], language });
+    const health = document.querySelector('.device-health');
+    assert.equal(health.textContent, `${ps.serial} · ${messages.settings.fault_unknown}`);
+    assert.equal(health.classList.contains('is-available'), true);
+    assert.equal(health.classList.contains('fault-unknown'), true);
+    assert.equal(document.querySelector('[data-capability="onoff"] dd').textContent, messages.states.off);
+    const row = [...document.querySelectorAll('tbody tr')].find(row => row.cells[0].textContent === '0/ERROR_CODE');
+    assert.equal(row.cells[1].textContent, '0');
+    assert.equal(row.cells[3].textContent, messages.settings.uncertain.replace('__status__', '100'));
+    assert.equal(row.cells[4].textContent, '—');
+    const updated = structuredClone(device);
+    updated.faultStatusUnknown = false;
+    updated.errorCode = 0;
+    updated.revision = 1;
+    updated.datapoints.find(point => point.id === 'ERROR_CODE').pv = { v: 0, ts: 2000, s: 0 };
+    events.get('srh_device')(updated);
+    assert.equal(health.textContent, `${ps.serial} · ${messages.settings.online}`);
+    assert.equal(health.classList.contains('fault-unknown'), false);
+    const recovered = [...document.querySelectorAll('tbody tr')].find(row => row.cells[0].textContent === '0/ERROR_CODE');
+    assert.equal(recovered.cells[3].textContent, messages.settings.good);
+    assert.notEqual(recovered.cells[4].textContent, '—');
+  });
+}
+
 test('tabs restore the last view, support keyboard navigation and link empty sensors to connections', async t => {
   const { dom, document } = await settingsPage(t, { tab: 'devices', language: 'pl' });
   const [connectionsTab, devicesTab] = document.querySelectorAll('[role="tab"]');
@@ -251,7 +282,7 @@ test('settings render every datapoint safely, update from push events and keep s
   events.get('srh_device')(updated);
   const peerRow = [...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('0/RSSI_PEER'));
   assert.equal(peerRow.cells[1].textContent, '0');
-  assert.equal(peerRow.cells[3].textContent, '100');
+  assert.equal(peerRow.cells[3].textContent, 'Uncertain (100)');
   const stateRow = [...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('1/STATE'));
   assert.equal(stateRow.cells[1].textContent, '2');
   events.get('srh_device')({ ...device, revision: 1 });

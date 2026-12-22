@@ -145,7 +145,8 @@ test('STHO faults, reachability and broker outages remain distinct and reconnect
   assert.equal(state.availability(), 'device.bridge_offline');
   assert.equal(state.diagnostics().every(point => !point.current), true);
   state.connect();
-  assert.equal(state.availability(), 'device.state_missing');
+  assert.equal(state.availability(), 'device.fault');
+  assert.equal(state.faultCode(), 7);
   assert.equal(state.capabilities().measure_temperature, null);
   for (const point of points) state.accept(point.topic, values[point.topic], { snapshot: true });
   assert.equal(state.availability(), null);

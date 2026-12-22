@@ -132,7 +132,7 @@ Discovered `*_ILLUMINATION_STATUS` and `OPERATING_VOLTAGE_STATUS` datapoints gat
 their matching readings: only status 0 (normal) is usable. Missing/uninitialized,
 unknown, overflow, invalid values and bad CCU-Jack process quality clear the affected
 SLO capability to unknown. Optional datapoints absent from metadata stay unknown.
-At least one valid illuminance reading plus all discovered health datapoints is
+At least one valid illuminance reading plus the shared health checks below are
 required for availability; an unavailable current reading does not hide usable
 average/minimum/maximum values. Statistics come directly from the sensor; the app
 does not calculate its own averages or extrema. Some SLO firmware/configurations
@@ -157,7 +157,7 @@ reject fractional reports. Discovered `ACTUAL_TEMPERATURE_STATUS`, `HUMIDITY_STA
 and `OPERATING_VOLTAGE_STATUS` gate only their matching channel's reading, with
 status 0 required. Invalid values, bad process quality or unusable statuses clear
 the affected capability to unknown. Availability requires both climate readings
-and all discovered health datapoints. Other valid readings stay visible if one
+and the shared health checks below. Other valid readings stay visible if one
 measurement is unusable. Optional battery, voltage, RSSI and absent status datapoints
 do not block availability. All other discovered datapoints, including
 `TEMPERATURE_OUT_OF_RANGE`, remain visible in app settings.
@@ -177,9 +177,10 @@ show a tamper alarm. The obsolete alarm is removed from already paired SWDM-2
 devices when the app initializes them. A `BOOL` contact accepts only JSON true/false;
 `ENUM` or `INTEGER` metadata accepts only 0 (closed) or 1 (open), converting these
 to Homey's Boolean capability. Strings, other numbers and bad process quality
-clear the contact to unknown and make the device unavailable. Discovered health
-points must also be initialized. Missing optional readings remain unknown; voltage
-status gates only voltage and its battery estimate on the matching channel.
+clear the contact to unknown and make the device unavailable. Discovered UNREACH
+must be valid; ERROR_CODE follows the shared health rules below. Missing optional
+readings remain unknown; voltage status gates only voltage and its battery estimate
+on the matching channel.
 
 Every received valid contact transition is queued individually: there is no
 app debounce, polling or last-value batching. From a valid closed baseline, a short
@@ -261,8 +262,9 @@ or confirmation is lost. Inspect the relay state before repeating an action.
 
 The plug has mains power and exposes no battery estimate or measured consumption.
 Device temperature is an internal diagnostic, not room temperature. Missing
-optional readings remain unknown; discovered health and overheating datapoints
-must be valid before the plug becomes available. All discovered datapoints appear
+optional readings remain unknown; discovered reachability and overheating/overload
+datapoints must be valid before the plug becomes available. An uninitialized
+ERROR_CODE follows the shared health rules below. All discovered datapoints appear
 in app settings. The bundled HMIP-PS graphics and MIT notice are recorded in NOTICE.
 
 App settings have two tabs, **CCU connections** first and **Live devices** second.
@@ -289,7 +291,16 @@ automatically when the app initializes.
 
 MQTT disconnection, missing/invalid state, `UNREACH` and a nonzero `ERROR_CODE`
 produce distinct unavailable reasons. Device fault messages include the reported
-`ERROR_CODE` directly. Optional values are shown only when the
+`ERROR_CODE` directly. Discovered UNREACH must be a valid Boolean. ERROR_CODE may
+be unreported, or contain CCU-Jack's startup placeholder `{ "v": 0, "s": 100, "ts": 0 }`,
+without blocking otherwise valid state and reachability. This fault status remains
+unknown, not healthy; live settings show an amber indicator and an explicit message.
+Malformed fault reports and other uncertain/bad-quality fault readings still block
+availability. A confirmed nonzero error remains effective through MQTT reconnects
+with missing/placeholder fault data until a valid zero code clears it. This memory
+lasts for the running device instance, not across app restarts or connection replacement.
+The raw datapoint table preserves reported values, labels uncertain quality and
+shows unknown zero timestamps as a dash. Optional values are shown only when the
 model/firmware exposes them. A quiet sensor is not marked offline merely because
 it has not changed recently. Availability depends on CCU-Jack's reported health
 and is not an independent CCU heartbeat check.
