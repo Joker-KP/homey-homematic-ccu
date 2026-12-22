@@ -33,6 +33,16 @@ Device updates arrive through MQTT. REST is used for discovery and a current-val
 snapshot on connection/reconnection, and explicit plug switching commands; there is no state polling or LAST_CHANGE
 system-variable workaround. Live latency depends on the sensor, CCU and CCU-Jack.
 
+After the initial MQTT connection and every reconnect, automatic REST snapshots
+wait **120 seconds** to give the CCU time to finish starting. MQTT subscriptions
+and retained/live updates start immediately, so devices with sufficient valid MQTT
+data can become available during this grace period. Each saved CCU connection
+reads one device snapshot at a time, leaving at least **one second after completion**
+before the next read. Devices added during recovery share the remaining grace;
+an individual device's UNREACH report does not restart it. User-initiated discovery
+and valid plug commands are not delayed by this snapshot queue. The snapshot
+contents and the existing reconnect-on-initialization-failure behavior are unchanged.
+
 Automatic state snapshots exclude `INSTALL_TEST`: reading its uninitialized value
 can provoke a radio query and a communication fault on a sleeping HmIP device.
 Button event datapoints (`PRESS_*`), action datapoints and datapoints without read permission are also excluded from

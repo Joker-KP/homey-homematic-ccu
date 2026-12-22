@@ -16,6 +16,7 @@ const swdm = require('./fixtures/swdm');
 const ps = require('./fixtures/ps');
 const sci = require('./fixtures/sci');
 const wrc6 = require('./fixtures/wrc6');
+const immediateSnapshots = { snapshotGrace: 0, snapshotInterval: 0 };
 
 test('discover supported models, filter each driver, derive topics and read a bounded snapshot', async t => {
   const { config, requests } = await fixtures(t);
@@ -183,7 +184,7 @@ test('real MQTT retained initialization, rapid updates, outages and resubscripti
   const state = new SrhState(points);
   const changes = [];
   let starts = 0;
-  const connection = new JackConnection(fixture.config, { retryMin: 20, retryMax: 80 });
+  const connection = new JackConnection(fixture.config, { ...immediateSnapshots, retryMin: 20, retryMax: 80 });
   t.after(() => connection.close());
   connection.watch(serial, points, {
     onStart: () => { starts++; state.connect(); },
@@ -210,7 +211,7 @@ test('real MQTT retained initialization, rapid updates, outages and resubscripti
 
 test('one MQTT client serves multiple sensors and closes after the final watcher is removed', async t => {
   const { config, broker } = await fixtures(t);
-  const connection = new JackConnection(config);
+  const connection = new JackConnection(config, immediateSnapshots);
   t.after(() => connection.close());
   const handlers = { onStart() {}, onData() {}, onOffline() {} };
   const stop1 = connection.watch(serial, points, handlers);
@@ -262,7 +263,7 @@ test('MQTT distinguishes first-seen DUP packets from replays, preserves equal-ti
     clients.push(client);
     return client;
   };
-  const connection = new JackConnection({ mqttUrl: 'mqtt://fixture' }, { connect, retryMin: 1, retryMax: 2 });
+  const connection = new JackConnection({ mqttUrl: 'mqtt://fixture' }, { ...immediateSnapshots, connect, retryMin: 1, retryMax: 2 });
   t.after(() => connection.close());
   connection.veap.snapshot = async () => swdm.points.map(point => ({ topic: point.topic, pv: swdm.values[point.topic] }));
   const state = new SwdmState(swdm.points);
@@ -325,7 +326,7 @@ test('WRC6 MQTT preserves identical live actions and first-seen DUP but suppress
     clients.push(client);
     return client;
   };
-  const connection = new JackConnection({ mqttUrl: 'mqtt://fixture' }, { connect, retryMin: 1, retryMax: 2 });
+  const connection = new JackConnection({ mqttUrl: 'mqtt://fixture' }, { ...immediateSnapshots, connect, retryMin: 1, retryMax: 2 });
   t.after(() => connection.close());
   connection.veap.snapshot = async () => wrc6.points.filter(point => point.channel === '0' && point.id !== 'INSTALL_TEST')
     .map(point => ({ topic: point.topic, pv: wrc6.values[point.topic] }));

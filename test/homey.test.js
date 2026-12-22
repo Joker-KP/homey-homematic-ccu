@@ -121,6 +121,19 @@ async function setup(t, DriverClass = Driver, fixtureOptions) {
   app.homey = homey;
   homey.app = app;
   await app.onInit();
+  // Most lifecycle tests do not exercise timing. Recovery timing is tested
+  // separately with a virtual clock and with real MQTT during the grace period.
+  const configured = new WeakSet();
+  const getConnection = app.getConnection.bind(app);
+  app.getConnection = id => {
+    const connection = getConnection(id);
+    if (!configured.has(connection)) {
+      connection.snapshotGrace = 0;
+      connection.snapshotInterval = 0;
+      configured.add(connection);
+    }
+    return connection;
+  };
   const driver = new DriverClass();
   driver.homey = homey;
   driver.devices = [];
@@ -899,6 +912,23 @@ async function addPs(env) {
 function switchWrites(env) {
   return env.requests.filter(request => request.body?.writePVs?.length);
 }
+
+test('PS-2 retained MQTT initializes during the recovery grace and explicit commands remain immediate', async t => {
+  const env = await setup(t, PsDriver);
+  for (const [topic, pv] of Object.entries(ps.values)) await env.publish(topic, pv);
+  const connection = env.app.getConnection('fixture-ccu');
+  connection.snapshotGrace = 120000;
+  connection.snapshotInterval = 1000;
+  const device = await addPs(env);
+  assert.equal(device.getAvailable(), true);
+  assert.equal(env.requests.filter(request => request.body?.readPaths?.length).length, 0);
+  const on = device.capabilityListeners.get('onoff')(true);
+  await until(() => switchWrites(env).length === 1);
+  await env.publish(ps.topic('STATE', '2'), { v: true, ts: 2000, s: 0 });
+  await on;
+  assert.equal(device.getCapabilityValue('onoff'), true);
+  assert.equal(env.requests.filter(request => request.body?.readPaths?.length).length, 0);
+});
 
 test('PS-2 cold-start ERROR_CODE stays unknown while live state and reachability enable confirmed commands', async t => {
   const env = await setup(t, PsDriver);

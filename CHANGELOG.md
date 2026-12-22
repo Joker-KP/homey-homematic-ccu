@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Delay automatic state snapshots for 120 seconds after each MQTT connection,
+  including the initial connection. Keep subscriptions and MQTT updates immediate.
+- Serialize automatic device snapshots per CCU connection with a one-second gap
+  after each read completes, reducing initialization bursts during CCU recovery.
+
 - Allow devices with valid state and reachability to initialize while ERROR_CODE
   is unreported or contains CCU-Jack's uncertain zero-timestamp startup value.
   Keep that fault status unknown and preserve confirmed faults across MQTT

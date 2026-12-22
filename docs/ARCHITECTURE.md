@@ -28,8 +28,29 @@ the same connection-ID/serial identity, with unchanged datapoint validation.
 `lib/ccu-jack/connection.js` uses MQTT.js with MQTT 3.1.1, clean sessions and QoS 1
 subscriptions. A connection is shared by devices on the same saved CCU. On every
 connect, each device starts a new initialization epoch, subscribes to its topics
-and reads a VEAP `~exgdata` snapshot. That read is a one-off resynchronization,
-not a polling loop. Requests have a full-operation timeout and response size limit.
+and queues a VEAP `~exgdata` snapshot. Automatic snapshots wait 120 seconds from
+each MQTT connect, including the first connection. Subscriptions and retained/live
+MQTT delivery remain immediate, allowing availability and confirmed plug commands
+before REST initialization when sufficient valid MQTT data is present.
+
+Each shared connection serializes snapshots on one promise queue and leaves at
+least one second from the previous read's completion before starting the next.
+The queue persists across MQTT epochs so an obsolete in-flight request cannot
+overlap the next session's reads. Completion cannot shorten a newer grace deadline.
+Disconnect, connection disposal and removal of the waiting device cancel its
+timer; queued tasks check the client, epoch and watcher identity before reading
+and before delivering results. Requests already sent retain their normal timeout;
+stale results are discarded. A device added to an already connected CCU uses the
+remaining shared grace and spacing, rather than starting another 120-second delay.
+Different saved CCUs have independent queues. Individual device UNREACH reports
+do not affect this connection-level scheduling.
+
+The grace/spacing only apply to automatic snapshots. User-initiated pairing,
+inventory and explicit state writes retain their existing behavior. Snapshot
+contents and failure handling are unchanged. Each snapshot is a one-off
+resynchronization, not a polling loop. Requests have a full-operation timeout and
+response size limit. Constructor timing options allow fixtures to shorten delays;
+virtual-clock tests cover the production 120-second/one-second defaults.
 
 Snapshots explicitly exclude `INSTALL_TEST`, even when its operations include read
 permission. In CCU-Jack 2.14 an uncached read falls back to ReGa `.Value()`; on an
